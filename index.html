@@ -2,56 +2,76 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>Wood Art Karem — ניהול עסק</title>
+<title>Wood Art Karem — מערכת ניהול עסק</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{color-scheme:light;--bg:#eef1ee;--card:#fff;--ink:#16261f;--mute:#5d6e65;--line:#cfd8d2;--acc:#1f6b4f;--on:#fff;--ply:#c99a5b;--warn:#9a5b13;--ok:#186a3b;--bad:#9e2a2b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#111a16;--card:#1a2620;--ink:#e6eee9;--mute:#9db0a5;--line:#33463c;--acc:#5cc29a;--on:#08130e;--warn:#e5a95c;--ok:#5cc29a;--bad:#e07a7b}}
+:root{
+  color-scheme:light;
+  --bg:#f2efe9;--card:#fff;--ink:#1b241f;--mute:#5f6b64;--line:#d8d2c7;
+  --acc:#1f5e46;--on:#fff;--wood:#9c6638;--ok:#186a3b;--warn:#9a5b13;--bad:#9e2a2b;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;--bg:#121714;--card:#1a221d;--ink:#e7ece8;--mute:#9ba9a0;--line:#2f3b33;
+    --acc:#57b892;--on:#08120d;--wood:#c88d55;--ok:#57b892;--warn:#e5a95c;--bad:#e07a7b
+  }
+}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Arial,sans-serif}
-main{max-width:860px;margin:auto;padding:14px}
-h1{font-size:1.5rem;margin:4px 0 8px;border-bottom:8px double var(--ply);padding-bottom:6px}
-h2{font-size:1.1rem;margin:0 0 8px}
-nav{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
-nav button{flex:1 1 110px}
-section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
-button,input,select,textarea,a.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px;min-width:0;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+main{max-width:920px;margin:auto;padding:14px}
+.top-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.brand-box{display:flex;align-items:center;gap:12px}
+.brand-logo{width:58px;height:58px;object-fit:contain;border-radius:10px;background:#fff;border:1px solid var(--line);padding:3px}
+h1{font-size:1.4rem;margin:0}
+h2{font-size:1.08rem;margin:0 0 10px}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-bottom:12px}
+nav button{padding:10px 8px;font-weight:600}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+button,input,select,textarea,a.btn{
+  font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);
+  border-radius:8px;padding:8px 10px;min-width:0;text-decoration:none;
+  display:inline-flex;align-items:center;justify-content:center;gap:5px
+}
 button,a.btn{cursor:pointer}
+button:hover,a.btn:hover{border-color:var(--acc)}
 button.main,nav button.on{background:var(--acc);color:var(--on);border-color:var(--acc)}
-button.wa,a.wa{background:#1f7a44;color:#fff;border-color:#1f7a44}
-.row{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;align-items:center}
-.row>select,.row>.grow,.row>input.grow{flex:1 1 150px}
-.row>.num{width:95px}
-.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-bottom:10px}
-.kpi{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
-.kpi b{display:block;font-size:1.2rem}
-.total{font-size:1.3rem;font-weight:700;margin:8px 0}
-.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.8rem;border:1px solid var(--line)}
+button.wood{background:var(--wood);color:#fff;border-color:var(--wood)}
+button.wa,a.wa{background:#1c7542;color:#fff;border-color:#1c7542}
+.row{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;align-items:center}
+.row:last-child{margin-bottom:0}
+.row>.grow,.row>select.grow,.row>input.grow{flex:1 1 170px}
+.row>.num{width:105px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+.kpi small{display:block;color:var(--mute);font-size:.85rem}
+.kpi b{display:block;font-size:1.3rem;margin-top:2px}
+.total{font-size:1.35rem;font-weight:700;margin:10px 0}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.8rem;border:1px solid var(--line);background:var(--bg)}
 .badge.ok{color:var(--ok);border-color:var(--ok)}
 .badge.wait{color:var(--warn);border-color:var(--warn)}
 .badge.bad{color:var(--bad);border-color:var(--bad)}
 small{color:var(--mute)}
-#msg{position:sticky;bottom:env(safe-area-inset-bottom,0px);background:var(--card);border-top:1px solid var(--line);padding:6px 10px;font-weight:700;border-radius:6px;z-index:10}
-canvas{width:100%;max-width:600px;height:170px;background:#fff;border:1px dashed var(--line);border-radius:6px;touch-action:none;display:block}
-.feed-row{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;background:var(--bg);cursor:pointer}
-.feed-row:hover{border-color:var(--acc)}
-.feed-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.updates-drawer{margin-top:8px;border-top:1px dashed var(--line);background:var(--card);border-radius:6px;padding:8px;cursor:default}
-.update-item{padding:4px 0;border-bottom:1px solid var(--line);font-size:.92rem}
-.update-item:last-child{border-bottom:none}
-.folder-box{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px;background:var(--bg)}
+.item-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--bg)}
+.item-card:last-child{margin-bottom:0}
+.drawer{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.log-line{padding:4px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.log-line:last-child{border-bottom:none}
+.linkbox{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;word-break:break-all;font-size:.9rem;margin-top:8px}
+canvas{width:100%;max-width:600px;height:180px;background:#fff;border:1px dashed var(--line);border-radius:8px;touch-action:none;display:block}
+#msg{position:sticky;bottom:env(safe-area-inset-bottom,0px);background:var(--card);border:1px solid var(--acc);padding:8px 12px;font-weight:700;border-radius:8px;z-index:20;margin-top:8px}
 
-/* תצוגת הדפסה A4 */
-#a4-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:100;overflow:auto;padding:16px}
+/* A4 */
+#a4-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;overflow:auto;padding:16px}
 .a4-toolbar{max-width:210mm;margin:0 auto 10px;display:flex;gap:8px;justify-content:flex-end}
-.a4-sheet{position:relative;width:210mm;min-height:297mm;margin:0 auto;background:#fff;color:#111;padding:18mm 16mm;box-shadow:0 8px 30px rgba(0,0,0,.35);overflow:hidden;direction:rtl;font-family:Arial,sans-serif}
-.a4-watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:125mm;max-width:75%;opacity:.11;pointer-events:none;z-index:0}
+.a4-sheet{position:relative;width:210mm;min-height:297mm;margin:0 auto;background:#fff;color:#111;padding:18mm 16mm;box-shadow:0 10px 35px rgba(0,0,0,.4);overflow:hidden;direction:rtl;font-family:Arial,sans-serif}
+.a4-watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:130mm;max-width:76%;opacity:.11;pointer-events:none;z-index:0}
 .a4-content{position:relative;z-index:1}
-.a4-header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #c99a5b;padding-bottom:10px;margin-bottom:16px}
+.a4-header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #9c6638;padding-bottom:10px;margin-bottom:16px}
 .a4-logo-small{width:76px;height:76px;object-fit:contain;border-radius:8px;border:1px solid #ddd;padding:3px;background:#fff}
 .a4-table{width:100%;border-collapse:collapse;margin:14px 0}
 .a4-table th,.a4-table td{border:1px solid #bbb;padding:8px;text-align:right}
-.a4-table th{background:#f3f5f4}
+.a4-table th{background:#f3f1ed}
 .a4-sign-box{margin-top:24px;border-top:1px solid #ccc;padding-top:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
 
 @media print{
@@ -65,20 +85,20 @@ canvas{width:100%;max-width:600px;height:170px;background:#fff;border:1px dashed
 </head>
 <body>
 <main>
-<div id="header-bar" class="row" style="justify-content:space-between;align-items:center">
-  <div class="row" style="margin:0">
-    <img id="biz-logo" alt="לוגו העסק" style="display:none;width:56px;height:56px;object-fit:contain;border-radius:6px;background:#fff;padding:2px">
-    <div>
-      <h1 id="biz-title" style="margin:0;border:none;padding:0">Wood Art Karem</h1>
-      <small id="biz-sub">ניהול עסק, מסמכים, לקוחות והכנסות/הוצאות</small>
+  <div class="top-bar">
+    <div class="brand-box">
+      <img id="biz-logo" class="brand-logo" alt="לוגו העסק" style="display:none">
+      <div>
+        <h1 id="biz-title">Wood Art Karem</h1>
+        <small id="biz-sub">הצעות מחיר • חתימה • ייצור מטבחים • מכירות • הכנסות והוצאות</small>
+      </div>
     </div>
+    <span id="cloud-status" class="badge wait">מתחבר...</span>
   </div>
-  <span id="cloud-status" class="badge wait">מתחבר ל-Firebase...</span>
-</div>
-<hr style="border:none;border-bottom:8px double var(--ply);margin:8px 0 12px">
-<nav id="nav"></nav>
-<div id="app"></div>
-<div id="msg" role="status"></div>
+
+  <nav id="nav"></nav>
+  <div id="app"></div>
+  <div id="msg" role="status"></div>
 </main>
 <div id="a4-overlay" style="display:none"></div>
 
@@ -121,15 +141,28 @@ let state = {
   payments: [],
   ledger: [],
   suppliers: [],
-  prod: []
+  prod: [
+    { code: 'K-MDF', name: 'פלטת MDF למטבח', price: 240, qty: 1 },
+    { code: 'K-PLY', name: 'סנדוויץ׳ ליבנה / בירץ׳', price: 320, qty: 1 },
+    { code: 'H-BLUM', name: 'מגירות וצירים טריקה שקטה', price: 290, qty: 1 },
+    { code: 'W-TOP', name: 'משטח עבודה / עץ מלא', price: 650, qty: 1 }
+  ]
 };
 
+const blankDraft = () => ({
+  id: '', docType: 'quote', docNum: '', custId: '', title: '', date: todayStr(),
+  vat: true, items: [], work: [], notes: '', sig: '', signedAt: '', signerName: '',
+  signatureLocked: false, updates: []
+});
+
 let tab = 'home';
-let openFeedKey = null;
-let homeFilter = 'all';
+let draft = blankDraft();
 let docSearch = '';
-let selectedFolderCustId = '';
+let docFilter = 'all';
+let openCustId = null;
 let editingCustId = null;
+let openDealId = null;
+let newProdItem = { code: '', name: '', price: '' };
 
 const signId = new URLSearchParams(location.search).get('sign');
 
@@ -141,7 +174,7 @@ function applyBrand() {
   const name = state.biz.name || 'Wood Art Karem';
   document.title = name + ' — ניהול עסק';
   $('biz-title').textContent = name;
-  $('biz-sub').textContent = [state.biz.phone, state.biz.taxId ? 'ע.מ/ח.פ: ' + state.biz.taxId : ''].filter(Boolean).join(' | ') || 'ניהול עסק, מסמכים, לקוחות והכנסות/הוצאות';
+  $('biz-sub').textContent = [state.biz.phone, state.biz.taxId ? 'ע.מ/ח.פ: ' + state.biz.taxId : ''].filter(Boolean).join(' | ') || 'הצעות מחיר • חתימה • ייצור מטבחים • מכירות • הכנסות והוצאות';
   const logo = getLogoSrc();
   if (logo) {
     $('biz-logo').src = logo;
@@ -153,12 +186,6 @@ function applyBrand() {
 }
 
 function calcDoc(x) {
-  if (typeof x.amount === 'number' && !x.items && !x.work) {
-    const sum = +x.amount || 0;
-    const rate = Number(state.biz.vatRate ?? 18);
-    const vat = x.vat ? sum * (rate / 100) : 0;
-    return { sum, vat, all: sum + vat, rate };
-  }
   const lines = [...(x.items || []), ...(x.work || [])];
   const sum = lines.reduce((a, l) => a + (+l.qty || 0) * (+l.price || 0), 0);
   const rate = Number(state.biz.vatRate ?? 18);
@@ -166,31 +193,27 @@ function calcDoc(x) {
   return { sum, vat, all: sum + vat, rate };
 }
 
-function docLabel(x) {
-  if (x.docType === 'receipt') return 'קבלה';
-  if (x.docType === 'job') return 'ביצוע עבודה';
-  return 'מסמך';
+function docTypeName(t) {
+  if (t === 'receipt') return 'קבלה';
+  if (t === 'contract') return 'חוזה / הזמנה';
+  return 'הצעת מחיר';
 }
 
-function signUrl(docId) {
-  const base = location.origin + location.pathname;
-  return `${base}?sign=${encodeURIComponent(docId)}`;
+function signUrl(id) {
+  return `${location.origin + location.pathname}?sign=${encodeURIComponent(id)}`;
 }
 
 function waText(x) {
   const c = state.cust.find(u => u.id === x.custId);
   const biz = state.biz.name || 'Wood Art Karem';
   const t = calcDoc(x);
-  const kind = docLabel(x);
-  const sigStatus = x.sig
-    ? `\n✔ נחתם ע״י ${x.signerName || c?.name || 'הלקוח'} (${x.signedAt})`
-    : `\n⏳ ממתין לחתימה`;
-  const link = x.id
-    ? (x.sig
-        ? `\n\nלצפייה במסמך החתום:\n${signUrl(x.id)}`
-        : `\n\nלאישור וחתימה חד-פעמית:\n${signUrl(x.id)}`)
+  const statusTxt = x.sig
+    ? `✔ נחתם וננעל ע״י ${x.signerName || c?.name || 'הלקוח'} (${x.signedAt})`
+    : `⏳ ממתין לחתימה חד-פעמית`;
+  const linkTxt = x.id
+    ? (x.sig ? `\nלצפייה במסמך החתום:\n${signUrl(x.id)}` : `\nקישור לחתימה חד-פעמית:\n${signUrl(x.id)}`)
     : '';
-  return `שלום ${c ? c.name : 'לקוח'},\n${kind}${x.docNum ? ' #' + x.docNum : ''} מ-${biz} (${x.date || todayStr()}):\n${x.title || x.name || ''}\nסה״כ: ${money(t.all)}${sigStatus}${link}`;
+  return `שלום ${c ? c.name : 'לקוח'},\n${docTypeName(x.docType)}${x.docNum ? ' #' + x.docNum : ''} מ-${biz} (${x.date})\n${x.title ? 'נושא: ' + x.title + '\n' : ''}סה״כ: ${money(t.all)}\n${statusTxt}${linkTxt}`;
 }
 
 function waHref(x) {
@@ -200,16 +223,19 @@ function waHref(x) {
   return `https://wa.me/${p}?text=${encodeURIComponent(waText(x))}`;
 }
 
-async function appendDocUpdateToCustFolder(x, noteText) {
-  const updates = [...(x.updates || []), { at: nowStr(), text: noteText }];
-  await setDoc(doc(dbCloud, 'quotes', x.id), { ...x, updates }, { merge: true });
-  if (x.custId) {
-    const custObj = state.cust.find(u => u.id === x.custId);
-    if (custObj) {
-      const custUpdates = [...(custObj.updates || []), { at: nowStr(), text: `[${docLabel(x)}${x.docNum ? ' #' + x.docNum : ''}] ${noteText}` }];
-      await setDoc(doc(dbCloud, 'customers', custObj.id), { ...custObj, updates: custUpdates }, { merge: true });
-    }
-  }
+async function addCustLog(custId, text) {
+  if (!custId) return;
+  const c = state.cust.find(u => u.id === custId);
+  if (!c) return;
+  const updates = [...(c.updates || []), { at: nowStr(), text }];
+  await setDoc(doc(dbCloud, 'customers', custId), { ...c, updates }, { merge: true });
+}
+
+async function addJobLog(jobId, text) {
+  const j = state.jobs.find(u => u.id === jobId);
+  if (!j) return;
+  const updates = [...(j.updates || []), { at: nowStr(), text }];
+  await setDoc(doc(dbCloud, 'jobs', jobId), { ...j, updates }, { merge: true });
 }
 
 function initCloud() {
@@ -223,10 +249,10 @@ function initCloud() {
       applyBrand();
       if (!signId) render();
     }
-    $('cloud-status').textContent = 'מחובר ל-Firebase';
+    $('cloud-status').textContent = 'מחובר לענן';
     $('cloud-status').className = 'badge ok';
   }, () => {
-    $('cloud-status').textContent = 'שגיאת חיבור';
+    $('cloud-status').textContent = 'מצב מקומי';
     $('cloud-status').className = 'badge wait';
   });
 
@@ -246,88 +272,88 @@ function initCloud() {
   bindCol('products', 'prod');
 }
 
+// עמוד חתימה חד-פעמית ללקוח
 function renderClientSign(id) {
   $('nav').innerHTML = '';
   const x = state.quotes.find(item => item.id === id);
   if (!x) {
-    $('app').innerHTML = `<section><h2>מסמך לא נמצא</h2></section>`;
+    $('app').innerHTML = `<section><h2>המסמך לא נמצא</h2><small>ייתכן שהקישור אינו פעיל או שהוסר.</small></section>`;
     return;
   }
   const c = state.cust.find(u => u.id === x.custId);
   const t = calcDoc(x);
   const lines = [...(x.items || []), ...(x.work || [])].filter(l => +l.qty);
-  const logo = getLogoSrc();
-  const isLocked = Boolean(x.sig || x.signatureLocked);
+  const locked = Boolean(x.sig || x.signatureLocked);
 
   $('app').innerHTML = `
     <section>
-      <h2>${esc(docLabel(x))}${x.docNum ? ' #' + esc(x.docNum) : ''} — ${esc(state.biz.name || 'Wood Art Karem')}</h2>
-      <p><b>לקוח:</b> ${esc(c?.name || '')} | <b>תאריך:</b> ${esc(x.date || '')}</p>
-      ${x.title ? `<p><b>פירוט:</b> ${esc(x.title)}</p>` : ''}
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <span class="badge">${esc(docTypeName(x.docType))}</span>
+          <h2 style="margin:6px 0 2px">${esc(x.title || state.biz.name || 'Wood Art Karem')}</h2>
+          <small>לקוח: ${esc(c?.name || '')} • תאריך: ${esc(x.date)}</small>
+        </div>
+        <button onclick="window.openA4('${esc(x.id)}')">תצוגת A4 + לוגו</button>
+      </div>
       ${lines.length ? `
-        <table style="width:100%;border-collapse:collapse;margin:8px 0">
-          <tr><th style="border:1px solid var(--line);padding:6px;text-align:right">פריט</th><th style="border:1px solid var(--line);padding:6px">כמות</th><th style="border:1px solid var(--line);padding:6px">מחיר</th><th style="border:1px solid var(--line);padding:6px">סה״כ</th></tr>
-          ${lines.map(l => `<tr><td style="border:1px solid var(--line);padding:6px">${esc(l.name || l.code || 'עבודה')}</td><td style="border:1px solid var(--line);padding:6px;text-align:center">${esc(l.qty)}</td><td style="border:1px solid var(--line);padding:6px">${money(l.price)}</td><td style="border:1px solid var(--line);padding:6px">${money((+l.qty || 0) * (+l.price || 0))}</td></tr>`).join('')}
+        <table style="width:100%;border-collapse:collapse;margin:10px 0">
+          <tr><th style="border:1px solid var(--line);padding:6px;text-align:right">פריט / עבודה</th><th style="border:1px solid var(--line);padding:6px">כמות</th><th style="border:1px solid var(--line);padding:6px">מחיר</th><th style="border:1px solid var(--line);padding:6px">סה״כ</th></tr>
+          ${lines.map(l => `<tr><td style="border:1px solid var(--line);padding:6px">${esc(l.name || l.code || '')}</td><td style="border:1px solid var(--line);padding:6px;text-align:center">${esc(l.qty)}</td><td style="border:1px solid var(--line);padding:6px">${money(l.price)}</td><td style="border:1px solid var(--line);padding:6px">${money((+l.qty || 0) * (+l.price || 0))}</td></tr>`).join('')}
         </table>
       ` : ''}
+      ${x.vat ? `<div>לפני מע״מ: ${money(t.sum)} | מע״מ ${t.rate}%: ${money(t.vat)}</div>` : ''}
       <div class="total">סה״כ: ${money(t.all)}</div>
+      ${x.notes ? `<small>הערות: ${esc(x.notes)}</small>` : ''}
     </section>
     <section>
-      ${isLocked ? `
+      ${locked ? `
         <span class="badge ok">✔ המסמך נחתם וננעל — לא ניתן לחתום פעמיים</span>
-        <p style="margin:8px 0 4px"><b>תאריך חתימה:</b> ${esc(x.signedAt || '')}</p>
-        ${x.signerName ? `<p style="margin:4px 0"><b>שם החותם:</b> ${esc(x.signerName)}</p>` : ''}
-        ${x.sig ? `<img src="${x.sig}" alt="חתימה" style="display:block;max-width:320px;background:#fff;border:1px solid var(--line);border-radius:6px;margin-top:8px">` : ''}
-        <div class="row" style="margin-top:10px">
-          <button onclick="window.openA4('${esc(x.id)}')">הדפס / A4 + לוגו</button>
-        </div>
+        <p style="margin:8px 0 4px"><b>חותם:</b> ${esc(x.signerName || c?.name || 'לקוח')} | <b>תאריך:</b> ${esc(x.signedAt || '')}</p>
+        ${x.sig ? `<img src="${x.sig}" alt="חתימה" style="max-width:300px;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:6px">` : ''}
       ` : `
         <h2>חתימה דיגיטלית חד-פעמית</h2>
-        <small>לאחר החתימה הקישור יינעל ולא ניתן יהיה לחתום שוב.</small>
-        <div class="row" style="margin-top:8px"><input id="signer" class="grow" placeholder="שם מלא של החותם"></div>
+        <small>לאחר החתימה המסמך יינעל ולא ניתן יהיה לחתום שנית.</small>
+        <div class="row" style="margin-top:8px"><input id="signerInp" class="grow" placeholder="שם מלא של החותם"></div>
         <canvas id="signPad" width="600" height="200"></canvas>
         <div class="row" style="margin-top:8px">
-          <button id="clearSign">נקה</button>
-          <button class="main" id="submitSign">אשר וחתום</button>
+          <button id="clearPad">נקה</button>
+          <button class="main" id="saveSigBtn">אשר וחתום סופית</button>
         </div>
       `}
-      ${logo ? `<img src="${esc(logo)}" alt="" style="display:none">` : ''}
     </section>
   `;
 
-  if (!isLocked) {
+  if (!locked) {
     const pad = $('signPad'), g = pad.getContext('2d');
-    let drawing = false, hasStroke = false;
-    g.lineWidth = 3; g.lineCap = 'round'; g.strokeStyle = '#10204a';
+    let drawing = false, stroked = false;
+    g.lineWidth = 3; g.lineCap = 'round'; g.strokeStyle = '#14264c';
     const pt = e => {
       const b = pad.getBoundingClientRect();
       return [(e.clientX - b.left) * 600 / b.width, (e.clientY - b.top) * 200 / b.height];
     };
-    pad.onpointerdown = e => { drawing = true; hasStroke = true; pad.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...pt(e)); };
+    pad.onpointerdown = e => { drawing = true; stroked = true; pad.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...pt(e)); };
     pad.onpointermove = e => { if (drawing) { g.lineTo(...pt(e)); g.stroke(); } };
     pad.onpointerup = pad.onpointercancel = () => { drawing = false; };
-    $('clearSign').onclick = () => { g.clearRect(0, 0, 600, 200); hasStroke = false; };
-    $('submitSign').onclick = async () => {
+    $('clearPad').onclick = () => { g.clearRect(0, 0, 600, 200); stroked = false; };
+    $('saveSigBtn').onclick = async () => {
       if (x.sig || x.signatureLocked) { say('המסמך כבר נחתם וננעל'); renderClientSign(id); return; }
-      if (!hasStroke) { say('יש לחתום לפני האישור'); return; }
+      if (!stroked) { say('יש לחתום על המסך לפני האישור'); return; }
       const sigData = pad.toDataURL('image/png');
       const signedAt = nowStr();
-      const signerName = $('signer').value.trim() || c?.name || 'לקוח';
-      const nextUpdates = [...(x.updates || []), { at: signedAt, text: `נחתם ע״י ${signerName} (ננעל לחתימה חד-פעמית)` }];
+      const signerName = $('signerInp').value.trim() || c?.name || 'לקוח';
+      const updates = [...(x.updates || []), { at: signedAt, text: `נחתם ע״י ${signerName} והקישור ננעל` }];
       await setDoc(doc(dbCloud, 'quotes', x.id), {
-        ...x, sig: sigData, signedAt, signerName, signatureLocked: true, updates: nextUpdates
+        ...x, sig: sigData, signedAt, signerName, signatureLocked: true, updates
       }, { merge: true });
-      if (c) {
-        const cUpd = [...(c.updates || []), { at: signedAt, text: `נחתם מסמך ${docLabel(x)} ע״י ${signerName}` }];
-        await setDoc(doc(dbCloud, 'customers', c.id), { ...c, updates: cUpd }, { merge: true });
-      }
-      say('החתימה נשמרה והקישור ננעל');
+      await addCustLog(x.custId, `חתימה חד-פעמית התקבלה על ${docTypeName(x.docType)} (${x.title || x.id})`);
+      say('החתימה נשמרה והמסמך ננעל!');
     };
   }
 }
 
+// תצוגת והדפסת A4 עם לוגו קטן למעלה מימין וסימן מים גדול במרכז
 window.openA4 = function(docId) {
-  const x = state.quotes.find(item => item.id === docId);
+  const x = (draft && draft.id === docId) ? draft : state.quotes.find(item => item.id === docId);
   if (!x) return;
   const c = state.cust.find(u => u.id === x.custId);
   const t = calcDoc(x);
@@ -352,38 +378,36 @@ window.openA4 = function(docId) {
             </div>
           </div>
           <div style="text-align:left">
-            <div style="font-size:20px;font-weight:700;color:#1f6b4f">${esc(docLabel(x))}</div>
+            <div style="font-size:20px;font-weight:700;color:#1f5e46">${esc(docTypeName(x.docType))}</div>
             ${x.docNum ? `<div style="font-size:13px"><b>מספר:</b> ${esc(x.docNum)}</div>` : ''}
             <div style="font-size:13px"><b>תאריך:</b> ${esc(x.date || todayStr())}</div>
           </div>
         </div>
 
-        <div style="background:#f8f9f8;border:1px solid #ddd;border-radius:6px;padding:10px;margin-bottom:14px">
+        <div style="background:#f8f6f2;border:1px solid #ddd;border-radius:6px;padding:10px;margin-bottom:14px">
           <div><b>לקוח:</b> ${esc(c?.name || 'לקוח')} ${c?.phone ? `(${esc(c.phone)})` : ''}</div>
-          ${(x.title || x.name) ? `<div style="margin-top:4px"><b>פירוט:</b> ${esc(x.title || x.name)}</div>` : ''}
+          ${x.title ? `<div style="margin-top:4px"><b>נושא / פרויקט:</b> ${esc(x.title)}</div>` : ''}
         </div>
 
-        ${lines.length ? `
-          <table class="a4-table">
-            <thead>
-              <tr><th>#</th><th>תיאור</th><th>כמות</th><th>מחיר</th><th>סה״כ</th></tr>
-            </thead>
-            <tbody>
-              ${lines.map((l, idx) => `
-                <tr>
-                  <td>${idx + 1}</td>
-                  <td>${esc(l.name || l.code || 'עבודה')}</td>
-                  <td>${esc(l.qty)}</td>
-                  <td>${money(l.price)}</td>
-                  <td>${money((+l.qty || 0) * (+l.price || 0))}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        ` : ''}
+        <table class="a4-table">
+          <thead>
+            <tr><th>#</th><th>פירוט פריט / עבודה</th><th style="width:70px">כמות</th><th style="width:105px">מחיר</th><th style="width:115px">סה״כ</th></tr>
+          </thead>
+          <tbody>
+            ${lines.map((l, idx) => `
+              <tr>
+                <td>${idx + 1}</td>
+                <td>${esc(l.name || l.code || 'עבודה')}</td>
+                <td>${esc(l.qty)}</td>
+                <td>${money(l.price)}</td>
+                <td>${money((+l.qty || 0) * (+l.price || 0))}</td>
+              </tr>
+            `).join('') || '<tr><td colspan="5">אין שורות במסמך</td></tr>'}
+          </tbody>
+        </table>
 
         <div style="display:flex;justify-content:flex-end">
-          <div style="min-width:220px;border:1px solid #ccc;border-radius:6px;padding:10px;background:rgba(255,255,255,.92)">
+          <div style="min-width:230px;border:1px solid #ccc;border-radius:6px;padding:10px;background:rgba(255,255,255,.92)">
             ${x.vat ? `
               <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>לפני מע״מ:</span><b>${money(t.sum)}</b></div>
               <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>מע״מ (${t.rate}%):</span><b>${money(t.vat)}</b></div>
@@ -392,12 +416,14 @@ window.openA4 = function(docId) {
           </div>
         </div>
 
+        ${x.notes ? `<div style="margin-top:14px;font-size:13px"><b>הערות:</b> ${esc(x.notes)}</div>` : ''}
+
         <div class="a4-sign-box">
           <div style="font-size:13px;color:#444">עבור: ${esc(state.biz.name || 'Wood Art Karem')}</div>
-          <div style="text-align:center;min-width:200px">
+          <div style="text-align:center;min-width:210px">
             ${x.sig ? `
               <img src="${x.sig}" alt="חתימה" style="max-height:70px;max-width:200px;display:block;margin:0 auto">
-              <div style="font-size:12px;border-top:1px solid #666;padding-top:3px">חתימת הלקוח: ${esc(x.signerName || c?.name || '')} (${esc(x.signedAt || '')})</div>
+              <div style="font-size:12px;border-top:1px solid #666;padding-top:3px">נחתם ע״י ${esc(x.signerName || c?.name || '')} (${esc(x.signedAt || '')})</div>
             ` : `<div style="font-size:12px;border-top:1px solid #666;padding-top:3px;margin-top:32px">חתימת הלקוח</div>`}
           </div>
         </div>
@@ -406,263 +432,395 @@ window.openA4 = function(docId) {
   `;
 };
 
-function buildHomeFeed() {
-  const rows = [];
-  state.suppliers.forEach(s => {
-    rows.push({
-      key: 'sup_' + s.id, col: 'suppliers', id: s.id, kind: 'ספק', badgeClass: 'wait',
-      title: s.name, sub: [s.category, s.phone].filter(Boolean).join(' • ') || 'ספק',
-      amount: Number(s.balance || 0), updates: s.updates || []
-    });
-  });
-  state.jobs.forEach(j => {
-    const c = state.cust.find(u => u.id === j.custId);
-    rows.push({
-      key: 'job_' + j.id, col: 'jobs', id: j.id, kind: 'עבודה', badgeClass: j.status === 'בוצע' ? 'ok' : 'wait',
-      title: j.name, sub: `${c?.name || 'לקוח'} • ${j.status || 'בביצוע'}`,
-      amount: Number(j.amount || 0), updates: j.updates || []
-    });
-  });
-  state.ledger.forEach(r => {
-    rows.push({
-      key: 'led_' + r.id, col: 'ledger', id: r.id, kind: r.type === 'in' ? 'הכנסה' : 'הוצאה',
-      badgeClass: r.type === 'in' ? 'ok' : 'bad',
-      title: r.desc, sub: r.date || '', amount: Number(r.amount || 0), updates: r.updates || []
-    });
-  });
-  return rows;
-}
+const qtyControl = (k, i, v) => `
+  <span>כמות:</span>
+  <button data-step="-1" data-k="${k}" data-i="${i}">−</button>
+  <input class="num" type="number" min="0" step="any" data-k="${k}" data-i="${i}" data-f="qty" value="${esc(v)}">
+  <button data-step="1" data-k="${k}" data-i="${i}">+</button>
+  <span>מחיר:</span>
+`;
 
 function render() {
   if (signId) { renderClientSign(signId); return; }
-  const tabs = [
-    ['home', 'דף הבית'],
-    ['docs', 'מסמכים'],
-    ['cust', 'לקוחות'],
+
+  const navItems = [
+    ['home', 'עמוד בית'],
+    ['quote', 'הצעות וחתימה'],
+    ['docs', 'קבלות והצעות'],
+    ['cust', 'ניהול לקוחות'],
+    ['sales', 'ניהול מכירות'],
     ['money', 'הכנסות והוצאות'],
-    ['biz', 'עסק ולוגו']
+    ['biz', 'עסק, לוגו ומלאי']
   ];
-  $('nav').innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('');
+  $('nav').innerHTML = navItems.map(([k, label]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${label}</button>`).join('');
 
-  let h = '';
+  const totalIn = state.ledger.filter(r => r.type === 'in').reduce((s, r) => s + (+r.amount || 0), 0);
+  const totalOut = state.ledger.filter(r => r.type === 'out').reduce((s, r) => s + (+r.amount || 0), 0);
+  const buyOut = state.ledger.filter(r => r.type === 'out' && r.category === 'purchase').reduce((s, r) => s + (+r.amount || 0), 0);
+  const salesIn = state.ledger.filter(r => r.type === 'in' && r.category === 'sale').reduce((s, r) => s + (+r.amount || 0), 0);
+
+  let html = '';
+
   if (tab === 'home') {
-    const logo = getLogoSrc();
-    const feed = buildHomeFeed().filter(item => homeFilter === 'all' || item.kind === homeFilter);
+    const recentDeals = [
+      ...state.jobs.map(j => ({ ...j, _type: 'עסקה / ייצור מטבח' })),
+      ...state.quotes.map(qItem => ({
+        ...qItem,
+        _type: docTypeName(qItem.docType),
+        name: qItem.title || docTypeName(qItem.docType),
+        amount: calcDoc(qItem).all,
+        status: qItem.sig ? 'חתום' : 'פתוח'
+      }))
+    ];
 
-    h = `
-      <section style="text-align:center">
-        ${logo ? `<img src="${esc(logo)}" alt="לוגו" style="width:105px;height:105px;object-fit:contain;border-radius:12px;background:#fff;padding:4px;border:2px solid var(--ply);margin-bottom:6px" onerror="this.style.display='none'">` : ''}
-        <h2 style="margin:0">${esc(state.biz.name || 'Wood Art Karem')}</h2>
-        <small>לחץ על שורה של ספק, הכנסה, הוצאה או עבודה לצפייה והוספת עדכונים</small>
+    html = `
+      <section>
+        <h2>תמונת מצב עסקית — ${esc(state.biz.name || 'Wood Art Karem')}</h2>
+        <div class="grid4">
+          <div class="kpi"><small>סה״כ הכנסות</small><b style="color:var(--ok)">${money(totalIn)}</b></div>
+          <div class="kpi"><small>סה״כ הוצאות</small><b style="color:var(--bad)">${money(totalOut)}</b></div>
+          <div class="kpi"><small>קניית חומרים ומוצרים</small><b style="color:var(--wood)">${money(buyOut)}</b></div>
+          <div class="kpi"><small>רווח נקי</small><b>${money(totalIn - totalOut)}</b></div>
+        </div>
       </section>
 
       <section>
-        <h2>הוספת ספק</h2>
+        <h2>קיצורי דרך מהירים</h2>
         <div class="row">
-          <input id="supName" class="grow" placeholder="שם הספק">
-          <input id="supCat" class="grow" placeholder="תחום / טלפון">
-          <input id="supBal" class="num" type="number" placeholder="סכום">
-          <button class="main" data-act="addSupplier">הוסף ספק</button>
+          <button class="main" data-tab="quote">+ הצעת מחיר וחתימה</button>
+          <button class="wood" data-tab="sales">+ עסקת מכירה / מטבח</button>
+          <button data-tab="money">+ קניית חומרים / הוצאה</button>
+          <button data-tab="docs">ארכיון קבלות והצעות</button>
+          <button data-tab="cust">לקוחות</button>
         </div>
       </section>
 
       <section>
-        <div class="row" style="justify-content:space-between">
-          <h2 style="margin:0">ספקים, הכנסות, הוצאות ועבודות (${feed.length})</h2>
-          <div class="row" style="margin:0">
-            ${['all','ספק','הכנסה','הוצאה','עבודה'].map(f => `<button data-hfilter="${f}" class="${homeFilter === f ? 'main' : ''}">${f === 'all' ? 'הכל' : f}</button>`).join('')}
-          </div>
-        </div>
-        <div style="margin-top:8px">
-          ${feed.map(item => {
-            const isOpen = openFeedKey === item.key;
-            return `
-              <div class="feed-row" data-feed="${esc(item.key)}">
-                <div class="feed-head">
-                  <div>
-                    <span class="badge ${item.badgeClass}">${esc(item.kind)}</span>
-                    <b style="margin-right:6px">${esc(item.title)}</b>
-                    <small style="display:block;margin-top:2px">${esc(item.sub)} • ${item.updates.length} עדכונים</small>
-                  </div>
-                  <b>${money(item.amount)}</b>
+        <h2>חזרה לעסקאות ומסמכים אחרונים (${recentDeals.length})</h2>
+        ${recentDeals.slice(0, 10).map(dItem => {
+          const c = state.cust.find(u => u.id === dItem.custId);
+          return `
+            <div class="item-card">
+              <div class="row" style="justify-content:space-between;margin-bottom:0">
+                <div>
+                  <span class="badge">${esc(dItem._type)}</span>
+                  <b style="margin-right:4px">${esc(dItem.name || 'ללא שם')}</b>
+                  <small>• לקוח: ${esc(c?.name || 'כללי')} • ${esc(dItem.date || '')}</small>
                 </div>
-                ${isOpen ? `
-                  <div class="updates-drawer" onclick="event.stopPropagation()">
-                    <b>עדכונים:</b>
-                    <div style="margin:6px 0">
-                      ${item.updates.length
-                        ? item.updates.map(u => `<div class="update-item"><small>${esc(u.at)}</small> — ${esc(u.text)}</div>`).join('')
-                        : '<small>אין עדכונים עדיין.</small>'}
-                    </div>
-                    <div class="row" style="margin-bottom:0">
-                      <input id="upd_${esc(item.key)}" class="grow" placeholder="כתוב עדכון חדש...">
-                      <button class="main" data-addupd="${esc(item.key)}" data-col="${esc(item.col)}" data-id="${esc(item.id)}">הוסף עדכון</button>
-                      ${item.col === 'suppliers' ? `<button data-delsup="${esc(item.id)}">מחק ספק</button>` : ''}
-                    </div>
-                  </div>
-                ` : ''}
+                <div class="row" style="margin:0">
+                  <b>${money(dItem.amount)}</b>
+                  ${dItem._type === 'עסקה / ייצור מטבח'
+                    ? `<button data-jumptosales="${esc(dItem.id)}">פתח עסקה</button>`
+                    : `<button data-openq="${esc(dItem.id)}">פתח מסמך</button><button onclick="window.openA4('${esc(dItem.id)}')">קבלה / A4</button>`}
+                </div>
               </div>
-            `;
-          }).join('') || '<small>אין רשומות להצגה.</small>'}
+            </div>
+          `;
+        }).join('') || '<small>עדיין אין עסקאות או מסמכים רשומים. התחל בהצעת מחיר או עסקה חדשה.</small>'}
+      </section>
+    `;
+  } else if (tab === 'quote') {
+    const locked = Boolean(draft.sig || draft.signatureLocked);
+    html = `
+      <section>
+        <h2>${draft.id ? 'עריכת הצעה / מסמך' : 'הצעת מחיר / חוזה / קבלה חדשה'}</h2>
+        <div class="row">
+          <select id="dType">
+            <option value="quote" ${draft.docType === 'quote' ? 'selected' : ''}>הצעת מחיר</option>
+            <option value="contract" ${draft.docType === 'contract' ? 'selected' : ''}>חוזה / הזמנת מטבח</option>
+            <option value="receipt" ${draft.docType === 'receipt' ? 'selected' : ''}>קבלה</option>
+          </select>
+          <input id="dNum" class="num" placeholder="מס׳ מסמך" value="${esc(draft.docNum)}">
+          <select id="dCust" class="grow">
+            <option value="">בחר לקוח</option>
+            ${state.cust.map(c => `<option value="${esc(c.id)}" ${c.id === draft.custId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+          </select>
+          <button data-tab="cust">+ לקוח חדש</button>
         </div>
+        <div class="row">
+          <input id="dTitle" class="grow" placeholder="שם הפרויקט / מטבח / נושא" value="${esc(draft.title)}">
+        </div>
+      </section>
+
+      <section>
+        <h2>חומרים ומוצרים</h2>
+        ${(draft.items || []).map((l, i) => `
+          <div class="row">
+            <select data-k="items" data-i="${i}" data-f="code">
+              <option value="">בחר מהמלאי / המחירון</option>
+              ${state.prod.map(p => `<option value="${esc(p.code)}" ${p.code === l.code ? 'selected' : ''}>${esc(p.code)} — ${esc(p.name)} (${money(p.price)})</option>`).join('')}
+              ${l.code && !state.prod.some(p => p.code === l.code) ? `<option selected value="${esc(l.code)}">${esc(l.name || l.code)}</option>` : ''}
+            </select>
+            ${qtyControl('items', i, l.qty)}
+            <input class="num" type="number" min="0" step="any" data-k="items" data-i="${i}" data-f="price" value="${esc(l.price)}">
+            <button data-del="items" data-i="${i}">הסר</button>
+          </div>
+        `).join('')}
+        <button data-add="items">+ הוסף חומר / מוצר</button>
+      </section>
+
+      <section>
+        <h2>ייצור, נגרות והתקנה</h2>
+        ${(draft.work || []).map((l, i) => `
+          <div class="row">
+            <input class="grow" placeholder="תיאור עבודה (למשל ייצור ארונות מטבח עליונים / התקנה)" data-k="work" data-i="${i}" data-f="name" value="${esc(l.name)}">
+            ${qtyControl('work', i, l.qty)}
+            <input class="num" type="number" min="0" step="any" placeholder="מחיר" data-k="work" data-i="${i}" data-f="price" value="${esc(l.price)}">
+            <button data-del="work" data-i="${i}">הסר</button>
+          </div>
+        `).join('')}
+        <button data-add="work">+ הוסף שורת עבודה</button>
+      </section>
+
+      <section>
+        <div class="row"><input id="dNotes" class="grow" placeholder="תנאי תשלום, לוחות זמנים או הערות" value="${esc(draft.notes)}"></div>
+        <label><input type="checkbox" id="dVat" ${draft.vat ? 'checked' : ''}> כולל מע״מ (${esc(state.biz.vatRate ?? 18)}%)</label>
+        <div class="total" id="dTotal"></div>
+        ${locked ? `
+          <div class="row">
+            <span class="badge ok">✔ נחתם וננעל ע״י ${esc(draft.signerName || 'לקוח')} (${esc(draft.signedAt)})</span>
+            ${draft.sig ? `<img src="${draft.sig}" style="height:56px;background:#fff;border:1px solid var(--line);border-radius:6px">` : ''}
+          </div>
+        ` : `<div class="row"><span class="badge wait">⏳ ממתין לחתימה חד-פעמית של הלקוח</span></div>`}
+
+        <div class="row" style="margin-top:8px">
+          <button class="main" data-act="saveDraft">שמור מסמך</button>
+          <button data-act="genSignLink">הפק קישור חתימה חד-פעמי</button>
+          ${draft.id ? `<button onclick="window.openA4('${esc(draft.id)}')">הדפס / A4 + לוגו</button>` : ''}
+          ${draft.id ? `<a class="btn wa" href="${waHref(draft)}" target="_blank" rel="noopener">שלח בוואטסאפ</a>` : ''}
+          <button class="wood" data-act="startSaleFromDraft">פתח עסקת ייצור ומכירה</button>
+          <button data-act="newDraft">מסמך חדש</button>
+        </div>
+        <div id="signLinkOut"></div>
       </section>
     `;
   } else if (tab === 'docs') {
     const qLower = docSearch.trim().toLowerCase();
-    const matchedCustomers = state.cust.filter(c =>
-      !qLower || (c.name || '').toLowerCase().includes(qLower) || (c.phone || '').toLowerCase().includes(qLower)
-    );
-    const allDocs = [
-      ...state.quotes.map(x => ({ ...x, _kind: docLabel(x), _title: x.title || x.name || '', _amount: calcDoc(x).all, _col: 'quotes' })),
-      ...state.jobs.map(j => ({ ...j, docType: 'job', _kind: 'ביצוע עבודה', _title: j.name || '', _amount: Number(j.amount || 0), _col: 'jobs' }))
-    ];
-    const filteredDocs = allDocs.filter(x => {
+    const list = state.quotes.slice().reverse().filter(x => {
       const c = state.cust.find(u => u.id === x.custId);
-      const hay = [c?.name, x._title, x.docNum, x._kind].filter(Boolean).join(' ').toLowerCase();
-      return !qLower || hay.includes(qLower);
+      const matchType = docFilter === 'all' || x.docType === docFilter;
+      const hay = [c?.name, x.title, x.docNum, docTypeName(x.docType)].filter(Boolean).join(' ').toLowerCase();
+      return matchType && (!qLower || hay.includes(qLower));
     });
 
-    const activeFolderCust = state.cust.find(c => c.id === selectedFolderCustId);
-    const folderDocs = activeFolderCust ? allDocs.filter(d => d.custId === activeFolderCust.id) : [];
-
-    h = `
+    html = `
       <section>
-        <h2>חיפוש מסמכים / קבלות / ביצוע עבודה ולקוחות</h2>
+        <h2>קבלות, חוזים והצעות מחיר (כולל גישה למסמכים ישנים)</h2>
         <div class="row">
-          <input id="docSearchInput" class="grow" placeholder="חיפוש לפי שם לקוח, קבלה, ביצוע עבודה..." value="${esc(docSearch)}">
+          <input id="docSearchInp" class="grow" placeholder="חיפוש לפי שם לקוח, נושא או מספר מסמך..." value="${esc(docSearch)}">
+          <select id="docFilterSel">
+            <option value="all" ${docFilter === 'all' ? 'selected' : ''}>הכל</option>
+            <option value="quote" ${docFilter === 'quote' ? 'selected' : ''}>הצעות מחיר</option>
+            <option value="contract" ${docFilter === 'contract' ? 'selected' : ''}>חוזים / הזמנות</option>
+            <option value="receipt" ${docFilter === 'receipt' ? 'selected' : ''}>קבלות</option>
+          </select>
+          <button class="main" data-tab="quote">+ חדש</button>
         </div>
       </section>
 
       <section>
-        <h2>רשימת לקוחות (לפתיחת תיקיית לקוח ושינויים)</h2>
-        ${matchedCustomers.length ? matchedCustomers.map(c => {
-          const count = allDocs.filter(d => d.custId === c.id).length;
-          return `<div class="row">
-            <div class="grow"><b>${esc(c.name)}</b> <small dir="ltr">${esc(c.phone || '')}</small> <span class="badge">${count} פריטים</span></div>
-            <button class="${selectedFolderCustId === c.id ? 'main' : ''}" data-openfolder="${esc(c.id)}">תיקיית לקוח</button>
-          </div>`;
-        }).join('') : '<small>לא נמצאו לקוחות תואמים.</small>'}
-
-        ${activeFolderCust ? `
-          <div class="folder-box">
-            <div class="row" style="justify-content:space-between">
-              <h2 style="margin:0">תיקיית לקוח: ${esc(activeFolderCust.name)}</h2>
-              <button data-closefolder="1">סגור תיקייה</button>
-            </div>
-            <div style="margin:8px 0">
-              <b>מסמכים, קבלות וביצוע עבודה של הלקוח:</b>
-              ${folderDocs.length ? folderDocs.map(fd => `
-                <div class="row" style="margin-top:4px">
-                  <div class="grow"><span class="badge">${esc(fd._kind)}</span> <b>${esc(fd._title || 'ללא כותרת')}</b> <small>(${esc(fd.date || '')})</small> — <b>${money(fd._amount)}</b> ${fd.sig ? '<span class="badge ok">✔ נחתם</span>' : ''}</div>
-                  ${fd._col === 'quotes' ? `<button onclick="window.openA4('${esc(fd.id)}')">A4 + לוגו</button><a class="btn wa" href="${waHref(fd)}" target="_blank" rel="noopener">וואטסאפ</a>` : ''}
-                </div>
-              `).join('') : '<small style="display:block">אין מסמכים או ביצועי עבודה ללקוח זה.</small>'}
-            </div>
-            <div style="margin-top:8px">
-              <b>יומן שינויים ועדכונים בתיקיית הלקוח:</b>
-              <div style="margin:4px 0">
-                ${(activeFolderCust.updates || []).length
-                  ? activeFolderCust.updates.map(u => `<div class="update-item"><small>${esc(u.at)}</small> — ${esc(u.text)}</div>`).join('')
-                  : '<small>אין שינויים רשומים עדיין.</small>'}
-              </div>
-              <div class="row" style="margin-bottom:0">
-                <input id="folderNoteInp" class="grow" placeholder="רשום שינוי או עדכון בתיקיית הלקוח...">
-                <button class="main" data-addfolderupd="${esc(activeFolderCust.id)}">שמור שינוי בתיקייה</button>
-              </div>
-            </div>
-          </div>
-        ` : ''}
-      </section>
-
-      <section>
-        <h2>רשימת מסמכים — קבלות וביצוע עבודה (${filteredDocs.length})</h2>
-        ${filteredDocs.map(x => {
+        <h2>רשימת מסמכים (${list.length})</h2>
+        ${list.map(x => {
           const c = state.cust.find(u => u.id === x.custId);
-          return `<div class="row" style="border-bottom:1px solid var(--line);padding-bottom:6px">
-            <div class="grow">
-              <span class="badge">${esc(x._kind)}</span>
-              <b>${esc(c?.name || 'ללא לקוח')}</b> ${x._title ? '— ' + esc(x._title) : ''} <small>(${esc(x.date || '')})</small>:
-              <b>${money(x._amount)}</b>
-              ${x.sig ? '<span class="badge ok">✔ חתימה</span>' : ''}
+          return `
+            <div class="item-card">
+              <div class="row" style="justify-content:space-between;margin-bottom:0">
+                <div>
+                  <span class="badge">${esc(docTypeName(x.docType))}</span>
+                  ${x.docNum ? `<small>#${esc(x.docNum)}</small>` : ''}
+                  <b>${esc(c?.name || 'ללא לקוח')}</b> ${x.title ? '— ' + esc(x.title) : ''}
+                  <small>(${esc(x.date)})</small> • <b>${money(calcDoc(x).all)}</b>
+                  ${x.sig ? '<span class="badge ok">✔ חתימה קיימת</span>' : '<span class="badge wait">לא נחתם</span>'}
+                </div>
+                <div class="row" style="margin:0">
+                  <button data-openq="${esc(x.id)}">פתח / ערוך</button>
+                  <button onclick="window.openA4('${esc(x.id)}')">קבלה / חוזה A4</button>
+                  <a class="btn wa" href="${waHref(x)}" target="_blank" rel="noopener">וואטסאפ</a>
+                  <button data-delq="${esc(x.id)}">מחק</button>
+                </div>
+              </div>
             </div>
-            ${c ? `<button data-openfolder="${esc(c.id)}">תיקיית לקוח</button>` : ''}
-            ${x._col === 'quotes' ? `<button onclick="window.openA4('${esc(x.id)}')">A4 + לוגו</button><a class="btn wa" href="${waHref(x)}" target="_blank" rel="noopener">וואטסאפ</a>` : ''}
-          </div>`;
-        }).join('') || '<small>אין מסמכים להצגה.</small>'}
+          `;
+        }).join('') || '<small>לא נמצאו מסמכים תואמים.</small>'}
       </section>
     `;
   } else if (tab === 'cust') {
-    h = `
+    html = `
       <section>
-        <h2>הוספת לקוח</h2>
+        <h2>הוספת לקוח חדש</h2>
         <div class="row">
-          <input id="cn" class="grow" placeholder="שם הלקוח">
-          <input id="cp" class="grow" type="tel" placeholder="טלפון">
+          <input id="cNameInp" class="grow" placeholder="שם הלקוח">
+          <input id="cPhoneInp" class="grow" type="tel" placeholder="טלפון">
+          <input id="cNotesInp" class="grow" placeholder="כתובת / הערות (אופציונלי)">
           <button class="main" data-act="addCust">הוסף לקוח</button>
         </div>
       </section>
+
       <section>
-        <h2>רשימת לקוחות (${state.cust.length})</h2>
+        <h2>הקלינטים שלך (${state.cust.length})</h2>
         ${state.cust.map(c => {
+          const cQuotes = state.quotes.filter(x => x.custId === c.id);
+          const cJobs = state.jobs.filter(j => j.custId === c.id);
           const isEditing = editingCustId === c.id;
-          return `<div class="row" style="border-bottom:1px solid var(--line);padding-bottom:6px">
-            ${isEditing ? `
-              <input id="editCustName_${esc(c.id)}" class="grow" value="${esc(c.name)}">
-              <input id="editCustPhone_${esc(c.id)}" class="grow" value="${esc(c.phone || '')}">
-              <button class="main" data-savecust="${esc(c.id)}">שמור עריכה</button>
-              <button data-cancelcust="1">ביטול</button>
-            ` : `
-              <div class="grow"><b>${esc(c.name)}</b> <small dir="ltr">${esc(c.phone || '')}</small></div>
-              <button data-editcust="${esc(c.id)}">עריכה</button>
-              <button data-delcust="${esc(c.id)}">מחק</button>
-            `}
-          </div>`;
-        }).join('') || '<small>אין לקוחות עדיין.</small>'}
+          const isOpen = openCustId === c.id;
+          return `
+            <div class="item-card">
+              ${isEditing ? `
+                <div class="row" style="margin-bottom:0">
+                  <input id="editCName_${esc(c.id)}" class="grow" value="${esc(c.name)}">
+                  <input id="editCPhone_${esc(c.id)}" class="grow" value="${esc(c.phone || '')}">
+                  <button class="main" data-savecust="${esc(c.id)}">שמור</button>
+                  <button data-cancelcust="1">ביטול</button>
+                </div>
+              ` : `
+                <div class="row" style="justify-content:space-between;margin-bottom:0">
+                  <div>
+                    <b>${esc(c.name)}</b>
+                    <small dir="ltr">${esc(c.phone || '')}</small>
+                    <span class="badge">${cQuotes.length} מסמכים</span>
+                    <span class="badge">${cJobs.length} עסקאות</span>
+                  </div>
+                  <div class="row" style="margin:0">
+                    <button data-opencust="${esc(c.id)}">${isOpen ? 'סגור תיק' : 'תיק לקוח'}</button>
+                    <button data-editcust="${esc(c.id)}">עריכה</button>
+                    <button data-delcust="${esc(c.id)}">מחק</button>
+                  </div>
+                </div>
+              `}
+              ${isOpen ? `
+                <div class="drawer">
+                  <b>מסמכים של ${esc(c.name)}:</b>
+                  ${cQuotes.map(x => `<div class="log-line">${esc(docTypeName(x.docType))} — ${esc(x.title || '')} (${money(calcDoc(x).all)}) ${x.sig ? '✔ נחתם' : '⏳ ממתין'} <button onclick="window.openA4('${esc(x.id)}')">A4</button></div>`).join('') || '<div><small>אין מסמכים</small></div>'}
+                  <b style="display:block;margin-top:8px">יומן שינויים ועדכונים:</b>
+                  ${(c.updates || []).map(u => `<div class="log-line"><small>${esc(u.at)}</small> — ${esc(u.text)}</div>`).join('') || '<div><small>אין עדכונים</small></div>'}
+                  <div class="row" style="margin-top:6px;margin-bottom:0">
+                    <input id="cLogInp_${esc(c.id)}" class="grow" placeholder="הוסף עדכון ללקוח...">
+                    <button class="main" data-addcustlog="${esc(c.id)}">הוסף עדכון</button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('') || '<small>אין לקוחות רשומים עדיין.</small>'}
+      </section>
+    `;
+  } else if (tab === 'sales') {
+    html = `
+      <section>
+        <h2>פתיחת עסקת ייצור מטבח / מכירה</h2>
+        <div class="row">
+          <select id="sCust" class="grow">
+            <option value="">בחר לקוח</option>
+            ${state.cust.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}
+          </select>
+          <input id="sName" class="grow" placeholder="שם העסקה / מטבח (למשל מטבח פולימר שמנת)">
+          <input id="sCost" class="num" type="number" placeholder="עלות חומרים">
+          <input id="sPrice" class="num" type="number" placeholder="מחיר מכירה">
+          <button class="main" data-act="addSale">שמור עסקה</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>עסקאות, ייצור ומכירות (${state.jobs.length}) — סה״כ מכירות מתועדות: ${money(salesIn)}</h2>
+        ${state.jobs.map(j => {
+          const c = state.cust.find(u => u.id === j.custId);
+          const profit = (+j.amount || 0) - (+j.cost || 0);
+          const isOpen = openDealId === j.id;
+          return `
+            <div class="item-card">
+              <div class="row" style="justify-content:space-between;margin-bottom:0">
+                <div>
+                  <b>${esc(j.name)}</b> — <small>${esc(c?.name || 'לקוח')} • ${esc(j.date || '')}</small>
+                  <span class="badge ${j.status === 'נמכר / הושלם' ? 'ok' : 'wait'}">${esc(j.status || 'בייצור')}</span>
+                  <div style="margin-top:4px">
+                    <small>מכירה: <b>${money(j.amount)}</b> | חומרים: <b>${money(j.cost || 0)}</b> | רווח משוער: <b style="color:${profit >= 0 ? 'var(--ok)' : 'var(--bad)'}">${money(profit)}</b></small>
+                  </div>
+                </div>
+                <div class="row" style="margin:0">
+                  <button data-opendeal="${esc(j.id)}">${isOpen ? 'סגור' : 'היסטוריה ועדכון'}</button>
+                  <button data-togglesale="${esc(j.id)}">${j.status === 'נמכר / הושלם' ? 'החזר לייצור' : 'סמן נמכר ורשום הכנסה'}</button>
+                  <button data-delsale="${esc(j.id)}">מחק</button>
+                </div>
+              </div>
+              ${isOpen ? `
+                <div class="drawer">
+                  ${(j.updates || []).map(u => `<div class="log-line"><small>${esc(u.at)}</small> — ${esc(u.text)}</div>`).join('') || '<div><small>אין עדכונים לעסקה זו</small></div>'}
+                  <div class="row" style="margin-top:6px;margin-bottom:0">
+                    <input id="dealLogInp_${esc(j.id)}" class="grow" placeholder="עדכון התקדמות בייצור / התקנה / שינוי...">
+                    <button class="main" data-adddeallog="${esc(j.id)}">הוסף עדכון</button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('') || '<small>אין עסקאות מכירה או ייצור רשומות עדיין.</small>'}
       </section>
     `;
   } else if (tab === 'money') {
-    const totalIn = state.ledger.filter(r => r.type === 'in').reduce((s, r) => s + (+r.amount || 0), 0);
-    const totalOut = state.ledger.filter(r => r.type === 'out').reduce((s, r) => s + (+r.amount || 0), 0);
-
-    h = `
+    html = `
       <section>
-        <h2>רישום הכנסות והוצאות</h2>
-        <div class="grid3">
-          <div class="kpi"><small>הכנסות</small><b style="color:var(--ok)">${money(totalIn)}</b></div>
-          <div class="kpi"><small>הוצאות</small><b style="color:var(--bad)">${money(totalOut)}</b></div>
-          <div class="kpi"><small>יתרה</small><b>${money(totalIn - totalOut)}</b></div>
-        </div>
-        <div class="row">
-          <select id="lType">
-            <option value="in">הכנסה</option>
-            <option value="out">הוצאה</option>
-          </select>
-          <select id="lCust" class="grow">
-            <option value="">לקוח (אופציונלי)</option>
-            ${state.cust.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}
-          </select>
-          <input id="lDesc" class="grow" placeholder="פירוט">
-          <input id="lAmt" class="num" type="number" placeholder="סכום">
-          <button class="main" data-act="addLedger">שמור</button>
+        <h2>הכנסות והוצאות — מה קנית ומה מכרת</h2>
+        <div class="grid4">
+          <div class="kpi"><small>הכנסות ממכירות</small><b style="color:var(--ok)">${money(salesIn)}</b></div>
+          <div class="kpi"><small>סה״כ הכנסות</small><b style="color:var(--ok)">${money(totalIn)}</b></div>
+          <div class="kpi"><small>קניית מוצרים וחומרים</small><b style="color:var(--wood)">${money(buyOut)}</b></div>
+          <div class="kpi"><small>סה״כ הוצאות</small><b style="color:var(--bad)">${money(totalOut)}</b></div>
         </div>
       </section>
+
       <section>
-        <h2>תנועות הכנסות והוצאות</h2>
+        <h2>רישום קניית מוצרים / הוצאה או מכירה / הכנסה</h2>
+        <div class="row">
+          <select id="mType">
+            <option value="out">הוצאה (קניית מוצר / חומר)</option>
+            <option value="in">הכנסה (מכירה / תשלום מלקוח)</option>
+          </select>
+          <select id="mCat">
+            <option value="purchase">קניית מוצרים / חומרים</option>
+            <option value="sale">מכירת מטבח / מוצר</option>
+            <option value="general">הוצאה / הכנסה כללית</option>
+          </select>
+          <select id="mCust" class="grow">
+            <option value="">לקוח / ספק (אופציונלי)</option>
+            ${state.cust.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="row">
+          <input id="mDesc" class="grow" placeholder="מה קנית או מכרת? (למשל 10 פלטות סנדוויץ׳ / מקדמה מטבח)">
+          <input id="mAmt" class="num" type="number" placeholder="סכום">
+          <button class="main" data-act="addMoney">רשום תנועה</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>יומן תנועות (${state.ledger.length})</h2>
         ${state.ledger.slice().reverse().map(r => {
           const c = state.cust.find(u => u.id === r.custId);
-          return `<div class="row">
-            <div class="grow">${r.type === 'in' ? '➕ הכנסה' : '➖ הוצאה'}: <b>${esc(r.desc)}</b> ${c ? `<span class="badge">לקוח: ${esc(c.name)}</span>` : ''} <small>(${esc(r.date || '')})</small></div>
-            <b>${money(r.amount)}</b>
-            <button data-delLedger="${esc(r.id)}">מחק</button>
-          </div>`;
-        }).join('') || '<small>אין תנועות רשומות.</small>'}
+          return `
+            <div class="item-card">
+              <div class="row" style="justify-content:space-between;margin-bottom:0">
+                <div>
+                  <span class="badge ${r.type === 'in' ? 'ok' : 'bad'}">${r.type === 'in' ? '➕ הכנסה' : '➖ הוצאה'}</span>
+                  <span class="badge">${r.category === 'purchase' ? 'קניית מוצרים' : r.category === 'sale' ? 'מכירה' : 'כללי'}</span>
+                  <b style="margin-right:4px">${esc(r.desc)}</b>
+                  ${c ? `<small>• ${esc(c.name)}</small>` : ''}
+                  <small>(${esc(r.date || '')})</small>
+                </div>
+                <div class="row" style="margin:0">
+                  <b>${money(r.amount)}</b>
+                  <button data-delmoney="${esc(r.id)}">מחק</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('') || '<small>אין תנועות רשומות עדיין.</small>'}
       </section>
     `;
   } else {
     const logo = getLogoSrc();
-    h = `
+    html = `
       <section>
-        <h2>הגדרות עסק ולוגו חד-פעמי</h2>
+        <h2>פרטי העסק והלוגו (נשמר קבוע)</h2>
         <div class="row">
           <input id="bName" class="grow" placeholder="שם העסק" value="${esc(state.biz.name)}">
           <input id="bPhone" class="grow" placeholder="טלפון" value="${esc(state.biz.phone)}">
@@ -670,37 +828,72 @@ function render() {
           <input id="bVat" class="num" type="number" placeholder="מע״מ %" value="${esc(state.biz.vatRate ?? 18)}">
         </div>
         <div class="row">
-          <label>הגדרת לוגו (נשמר חד-פעמית): <input type="file" id="bLogo" accept="image/*"></label>
-          ${logo ? `<img src="${esc(logo)}" alt="לוגו שמור" style="height:52px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px">` : ''}
-          <button class="main" data-act="saveBiz">שמור</button>
+          <label>לוגו העסק: <input type="file" id="bLogo" accept="image/*"></label>
+          ${logo ? `<img src="${esc(logo)}" alt="לוגו" style="height:54px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;padding:2px">` : ''}
+          <button class="main" data-act="saveBiz">שמור הגדרות ולוגו</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>מלאי וחומרים לקנייה וייצור (${state.prod.length})</h2>
+        ${state.prod.map((p, i) => `
+          <div class="row">
+            <input class="num" placeholder="קוד" data-prod="${i}" data-f="code" value="${esc(p.code)}">
+            <input class="grow" placeholder="שם חומר / מוצר" data-prod="${i}" data-f="name" value="${esc(p.name)}">
+            <input class="num" type="number" placeholder="מחיר" data-prod="${i}" data-f="price" value="${esc(p.price)}">
+            <button data-delprod="${esc(p.id || p.code)}" data-idx="${i}">הסר</button>
+          </div>
+        `).join('')}
+        <div class="row">
+          <input id="npCode" class="num" placeholder="קוד">
+          <input id="npName" class="grow" placeholder="שם מוצר / חומר חדש">
+          <input id="npPrice" class="num" type="number" placeholder="מחיר">
+          <button class="main" data-act="addProd">+ הוסף למלאי</button>
         </div>
       </section>
     `;
   }
 
-  $('app').innerHTML = h;
+  $('app').innerHTML = html;
+  if ($('dTotal')) $('dTotal').textContent = 'סה״כ: ' + money(calcDoc(draft).all);
+}
+
+function showSignLink(id) {
+  if ($('signLinkOut')) {
+    $('signLinkOut').innerHTML = `<div class="linkbox"><b>קישור חתימה חד-פעמי ללקוח:</b><br><a href="${esc(signUrl(id))}" target="_blank">${esc(signUrl(id))}</a></div>`;
+  }
 }
 
 document.addEventListener('input', e => {
-  const t = e.target;
-  if (t.id === 'docSearchInput') {
+  const t = e.target, d = t.dataset;
+  if (t.id === 'dType') draft.docType = t.value;
+  else if (t.id === 'dNum') draft.docNum = t.value;
+  else if (t.id === 'dCust') draft.custId = t.value;
+  else if (t.id === 'dTitle') draft.title = t.value;
+  else if (t.id === 'dNotes') draft.notes = t.value;
+  else if (t.id === 'dVat') { draft.vat = t.checked; if ($('dTotal')) $('dTotal').textContent = 'סה״כ: ' + money(calcDoc(draft).all); }
+  else if (t.id === 'docSearchInp') {
     docSearch = t.value;
     const pos = t.selectionStart;
     render();
-    const inp = $('docSearchInput');
+    const inp = $('docSearchInp');
     if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
+  }
+  else if (t.id === 'docFilterSel') { docFilter = t.value; render(); }
+  else if (d.k) {
+    const line = draft[d.k][d.i];
+    line[d.f] = t.value;
+    if (d.f === 'code') {
+      const p = state.prod.find(x => x.code === t.value);
+      if (p) { line.name = p.name; line.price = p.price; render(); return; }
+    }
+    if ($('dTotal')) $('dTotal').textContent = 'סה״כ: ' + money(calcDoc(draft).all);
+  } else if (d.prod !== undefined) {
+    state.prod[d.prod][d.f] = d.f === 'price' ? Number(t.value) : t.value;
   }
 });
 
 document.addEventListener('click', async e => {
-  const feedEl = e.target.closest('[data-feed]');
-  if (feedEl && !e.target.closest('button') && !e.target.closest('input')) {
-    const k = feedEl.dataset.feed;
-    openFeedKey = openFeedKey === k ? null : k;
-    render();
-    return;
-  }
-
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
@@ -708,101 +901,168 @@ document.addEventListener('click', async e => {
 
   try {
     if (d.tab) { tab = d.tab; render(); }
-    else if (d.hfilter) { homeFilter = d.hfilter; render(); }
-    else if (d.openfolder) { selectedFolderCustId = d.openfolder; tab = 'docs'; render(); }
-    else if (d.closefolder) { selectedFolderCustId = ''; render(); }
-    else if (d.addfolderupd) {
-      const custId = d.addfolderupd;
-      const text = $('folderNoteInp')?.value.trim();
-      if (!text) { say('כתוב תוכן שינוי/עדכון'); return; }
-      const c = state.cust.find(u => u.id === custId);
-      if (c) {
-        const updates = [...(c.updates || []), { at: nowStr(), text }];
-        await setDoc(doc(dbCloud, 'customers', custId), { ...c, updates }, { merge: true });
-        say('השינוי נשמר בתיקיית הלקוח');
+    else if (d.add) {
+      if (d.add === 'work') draft.work.push({ name: '', qty: 1, price: '' });
+      else {
+        const p = state.prod[0] || { code: 'M1', name: 'חומר גלם', price: 0 };
+        draft.items.push({ code: p.code, name: p.name, qty: 1, price: p.price });
       }
+      render();
     }
-    else if (d.addupd) {
-      const key = d.addupd, col = d.col, id = d.id;
-      const text = $('upd_' + key)?.value.trim();
-      if (!text) { say('כתוב תוכן עדכון'); return; }
-      const listMap = { suppliers: state.suppliers, jobs: state.jobs, ledger: state.ledger };
-      const item = (listMap[col] || []).find(x => x.id === id);
-      if (item) {
-        const updates = [...(item.updates || []), { at: nowStr(), text }];
-        await setDoc(doc(dbCloud, col, id), { ...item, updates }, { merge: true });
-        say('העדכון נוסף');
-      }
+    else if (d.del) { draft[d.del].splice(+d.i, 1); render(); }
+    else if (d.step) {
+      const line = draft[d.k][+d.i];
+      line.qty = Math.max(0, (+line.qty || 0) + Number(d.step));
+      render();
     }
-    else if (d.act === 'addSupplier') {
-      const name = $('supName').value.trim(), category = $('supCat').value.trim(), balance = Number($('supBal').value || 0);
-      if (!name) { say('הזן שם ספק'); return; }
+    else if (d.act === 'newDraft') { draft = blankDraft(); render(); }
+    else if (d.act === 'saveDraft' || d.act === 'genSignLink') {
+      if (!draft.custId) { say('בחר לקוח לפני שמירת המסמך'); return; }
+      const isNew = !draft.id;
+      draft.id = draft.id || uid();
+      draft.docNum = draft.docNum || String(Date.now()).slice(-5);
+      draft.date = draft.date || todayStr();
+      draft.updates = [...(draft.updates || []), { at: nowStr(), text: isNew ? `נוצר ${docTypeName(draft.docType)} #${draft.docNum}` : 'המסמך עודכן' }];
+      await setDoc(doc(dbCloud, 'quotes', draft.id), draft);
+      await addCustLog(draft.custId, `${isNew ? 'נוצר' : 'עודכן'} ${docTypeName(draft.docType)} (${draft.title || draft.docNum}) — ${money(calcDoc(draft).all)}`);
+      say('המסמך נשמר בהצלחה');
+      render();
+      if (d.act === 'genSignLink') showSignLink(draft.id);
+    }
+    else if (d.openq) {
+      const found = state.quotes.find(x => x.id === d.openq);
+      if (found) { draft = JSON.parse(JSON.stringify(found)); tab = 'quote'; render(); showSignLink(draft.id); }
+    }
+    else if (d.delq) {
+      await deleteDoc(doc(dbCloud, 'quotes', d.delq));
+      if (draft.id === d.delq) draft = blankDraft();
+      say('המסמך נמחק');
+    }
+    else if (d.act === 'startSaleFromDraft') {
+      if (!draft.custId) { say('בחר לקוח תחילה'); return; }
       const id = uid();
-      await setDoc(doc(dbCloud, 'suppliers', id), {
-        id, name, category, balance, updates: [{ at: nowStr(), text: 'ספק נוסף' }]
+      const total = calcDoc(draft).all;
+      await setDoc(doc(dbCloud, 'jobs', id), {
+        id, custId: draft.custId, name: draft.title || 'ייצור ומכירת מטבח',
+        amount: total, cost: 0, status: 'בייצור', date: todayStr(),
+        updates: [{ at: nowStr(), text: `נפתחה עסקת ייצור/מכירה מתוך מסמך (${money(total)})` }]
       });
-      say('הספק נשמר');
-    }
-    else if (d.delsup) {
-      await deleteDoc(doc(dbCloud, 'suppliers', d.delsup));
-      say('הספק נמחק');
+      await addCustLog(draft.custId, `נפתחה עסקת ייצור/מכירה: ${draft.title || 'מטבח'} (${money(total)})`);
+      tab = 'sales';
+      say('העסקה נפתחה והועברה לניהול מכירות');
+      render();
     }
     else if (d.act === 'addCust') {
-      const name = $('cn').value.trim(), phone = $('cp').value.trim();
+      const name = $('cNameInp').value.trim();
+      const phone = $('cPhoneInp').value.trim();
+      const notes = $('cNotesInp').value.trim();
       if (!name) { say('הזן שם לקוח'); return; }
       const id = uid();
       await setDoc(doc(dbCloud, 'customers', id), {
-        id, name, phone, updates: [{ at: nowStr(), text: 'תיקיית לקוח נפתחה' }]
+        id, name, phone, notes,
+        updates: [{ at: nowStr(), text: 'לקוח נוסף למערכת' }]
       });
-      $('cn').value = ''; $('cp').value = '';
-      say('הלקוח נוסף');
+      draft.custId = id;
+      $('cNameInp').value = ''; $('cPhoneInp').value = ''; $('cNotesInp').value = '';
+      say('הלקוח נשמר');
     }
-    else if (d.editcust) {
-      editingCustId = d.editcust;
-      render();
-    }
-    else if (d.cancelcust) {
-      editingCustId = null;
-      render();
-    }
+    else if (d.editcust) { editingCustId = d.editcust; render(); }
+    else if (d.cancelcust) { editingCustId = null; render(); }
     else if (d.savecust) {
       const id = d.savecust;
       const c = state.cust.find(u => u.id === id);
-      const name = $('editCustName_' + id)?.value.trim();
-      const phone = $('editCustPhone_' + id)?.value.trim() || '';
+      const name = $('editCName_' + id)?.value.trim();
+      const phone = $('editCPhone_' + id)?.value.trim() || '';
       if (!name) { say('שם הלקוח לא יכול להיות ריק'); return; }
-      const updates = [...(c?.updates || []), { at: nowStr(), text: `פרטי לקוח עודכנו (${name})` }];
+      const updates = [...(c?.updates || []), { at: nowStr(), text: `פרטי הלקוח עודכנו (${name})` }];
       await setDoc(doc(dbCloud, 'customers', id), { ...c, id, name, phone, updates }, { merge: true });
       editingCustId = null;
       say('פרטי הלקוח עודכנו');
     }
     else if (d.delcust) {
-      const id = d.delcust;
-      await deleteDoc(doc(dbCloud, 'customers', id));
-      if (editingCustId === id) editingCustId = null;
-      if (selectedFolderCustId === id) selectedFolderCustId = '';
+      await deleteDoc(doc(dbCloud, 'customers', d.delcust));
+      if (editingCustId === d.delcust) editingCustId = null;
+      if (openCustId === d.delcust) openCustId = null;
       say('הלקוח נמחק');
     }
-    else if (d.act === 'addLedger') {
-      const type = $('lType').value;
-      const custId = $('lCust').value;
-      const desc = $('lDesc').value.trim();
-      const amount = Number($('lAmt').value || 0);
+    else if (d.opencust) { openCustId = openCustId === d.opencust ? null : d.opencust; render(); }
+    else if (d.addcustlog) {
+      const text = $('cLogInp_' + d.addcustlog)?.value.trim();
+      if (!text) { say('כתוב עדכון'); return; }
+      await addCustLog(d.addcustlog, text);
+      say('העדכון נשמר בתיק הלקוח');
+    }
+    else if (d.act === 'addSale') {
+      const custId = $('sCust').value;
+      const name = $('sName').value.trim();
+      const cost = Number($('sCost').value || 0);
+      const amount = Number($('sPrice').value || 0);
+      if (!name) { say('הזן שם עסקה או מטבח'); return; }
+      const id = uid();
+      await setDoc(doc(dbCloud, 'jobs', id), {
+        id, custId, name, cost, amount, status: 'בייצור', date: todayStr(),
+        updates: [{ at: nowStr(), text: `עסקה נפתחה בייצור (מכירה: ${money(amount)}, חומרים: ${money(cost)})` }]
+      });
+      if (cost > 0) {
+        const lid = uid();
+        await setDoc(doc(dbCloud, 'ledger', lid), {
+          id: lid, type: 'out', category: 'purchase', custId,
+          desc: `חומרים עבור: ${name}`, amount: cost, date: todayStr()
+        });
+      }
+      await addCustLog(custId, `עסקת ייצור/מכירה: ${name} (${money(amount)})`);
+      say('העסקה נשמרה');
+    }
+    else if (d.opendeal) { openDealId = openDealId === d.opendeal ? null : d.opendeal; render(); }
+    else if (d.adddeallog) {
+      const text = $('dealLogInp_' + d.adddeallog)?.value.trim();
+      if (!text) { say('כתוב עדכון לעסקה'); return; }
+      await addJobLog(d.adddeallog, text);
+      say('העדכון נוסף לעסקה');
+    }
+    else if (d.togglesale) {
+      const j = state.jobs.find(u => u.id === d.togglesale);
+      if (j) {
+        const done = j.status === 'נמכר / הושלם';
+        const nextStatus = done ? 'בייצור' : 'נמכר / הושלם';
+        const updates = [...(j.updates || []), { at: nowStr(), text: `סטטוס עסקה שונה ל-${nextStatus}` }];
+        await setDoc(doc(dbCloud, 'jobs', j.id), { ...j, status: nextStatus, updates }, { merge: true });
+        if (!done && (+j.amount || 0) > 0) {
+          const saleLedgerId = 'sale_' + j.id;
+          await setDoc(doc(dbCloud, 'ledger', saleLedgerId), {
+            id: saleLedgerId, type: 'in', category: 'sale', custId: j.custId || '',
+            desc: `מכירה: ${j.name}`, amount: +j.amount, date: todayStr()
+          });
+        }
+        say(`העסקה סומנה כ-${nextStatus}`);
+      }
+    }
+    else if (d.delsale) {
+      await deleteDoc(doc(dbCloud, 'jobs', d.delsale));
+      await deleteDoc(doc(dbCloud, 'ledger', 'sale_' + d.delsale));
+      say('העסקה נמחקה');
+    }
+    else if (d.jumptosales) {
+      openDealId = d.jumptosales;
+      tab = 'sales';
+      render();
+    }
+    else if (d.act === 'addMoney') {
+      const type = $('mType').value;
+      const category = $('mCat').value;
+      const custId = $('mCust').value;
+      const desc = $('mDesc').value.trim();
+      const amount = Number($('mAmt').value || 0);
       if (!desc || !(amount > 0)) { say('מלא פירוט וסכום חיובי'); return; }
       const id = uid();
-      const c = state.cust.find(u => u.id === custId);
       await setDoc(doc(dbCloud, 'ledger', id), {
-        id, type, custId, desc, amount, date: todayStr(),
-        updates: [{ at: nowStr(), text: `נרשמה ${type === 'in' ? 'הכנסה' : 'הוצאה'} (${money(amount)})${c ? ' — לקוח: ' + c.name : ''}` }]
+        id, type, category, custId, desc, amount, date: todayStr()
       });
-      if (c) {
-        const cUpd = [...(c.updates || []), { at: nowStr(), text: `${type === 'in' ? 'הכנסה' : 'הוצאה'}: ${desc} (${money(amount)})` }];
-        await setDoc(doc(dbCloud, 'customers', c.id), { ...c, updates: cUpd }, { merge: true });
-      }
-      say('נשמר בהכנסות/הוצאות');
+      await addCustLog(custId, `${type === 'in' ? 'הכנסה' : 'הוצאה'}: ${desc} (${money(amount)})`);
+      say('התנועה נרשמה בהצלחה');
     }
-    else if (d.delLedger) {
-      await deleteDoc(doc(dbCloud, 'ledger', d.delLedger));
+    else if (d.delmoney) {
+      await deleteDoc(doc(dbCloud, 'ledger', d.delmoney));
       say('התנועה נמחקה');
     }
     else if (d.act === 'saveBiz') {
@@ -826,6 +1086,23 @@ document.addEventListener('click', async e => {
       await setDoc(doc(dbCloud, 'biz_settings', 'main'), state.biz, { merge: true });
       applyBrand();
       say('פרטי העסק והלוגו נשמרו');
+      render();
+    }
+    else if (d.act === 'addProd') {
+      const code = $('npCode').value.trim() || ('P' + String(Date.now()).slice(-4));
+      const name = $('npName').value.trim();
+      const price = Number($('npPrice').value || 0);
+      if (!name) { say('הזן שם חומר או מוצר'); return; }
+      const nextProd = [...state.prod, { id: code, code, name, price, qty: 1 }];
+      state.prod = nextProd;
+      await setDoc(doc(dbCloud, 'products', code), { id: code, code, name, price, qty: 1 });
+      say('הפריט נוסף למלאי');
+      render();
+    }
+    else if (d.delprod) {
+      await deleteDoc(doc(dbCloud, 'products', d.delprod));
+      state.prod.splice(+d.idx, 1);
+      say('הפריט הוסר');
       render();
     }
   } catch (err) {
