@@ -35,6 +35,13 @@ body{
   grid-template-columns:240px 1fr;
   min-height:100vh;
 }
+.shell.client-only{
+  grid-template-columns:1fr;
+}
+.shell.client-only aside,
+.shell.client-only .topbar .top-actions{
+  display:none;
+}
 aside{
   background:#17211c;
   color:#e9edea;
@@ -223,6 +230,13 @@ button.danger:hover{border-color:var(--bad);background:rgba(166,44,43,.06)}
   word-break:break-all;
   margin-top:8px;
 }
+.thanks-box{
+  background:rgba(27,115,64,.08);
+  border:1px solid var(--ok);
+  border-radius:10px;
+  padding:14px;
+  margin-top:10px;
+}
 
 canvas{
   width:100%;
@@ -326,7 +340,7 @@ canvas{
 </style>
 </head>
 <body>
-<div class="shell">
+<div class="shell" id="appShell">
   <aside>
     <div class="brand">
       <img id="sideLogo" alt="Logo" style="display:none">
@@ -343,7 +357,7 @@ canvas{
         <h1 id="pageTitle">לוח בקרה ראשי</h1>
         <small id="pageSub">ניהול מלא מרגע ההצעה ועד ההתקנה בבית הלקוח</small>
       </div>
-      <div class="row" style="margin:0">
+      <div class="row top-actions" style="margin:0">
         <button class="main" data-nav="quotes">+ הצעת מחיר חדשה</button>
         <button class="wood" data-nav="workshop">+ פרויקט לסדנה</button>
       </div>
@@ -357,9 +371,25 @@ canvas{
 
 <script>
 const STORAGE_KEY = 'wak_studio_erp_v1';
+const PERMANENT_LOGO_KEY = 'wak_permanent_logo_v1';
 const STAGES = ['מדידות ותכנון 3D', 'חיתוך ו-CNC', 'הרכבה וצבע', 'מוכן להתקנה', 'הותקן והושלם'];
 
 const genToken = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+
+function getSavedLogo() {
+  try {
+    return localStorage.getItem(PERMANENT_LOGO_KEY) || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function setSavedLogo(dataUrl) {
+  try {
+    if (dataUrl) localStorage.setItem(PERMANENT_LOGO_KEY, dataUrl);
+    else localStorage.removeItem(PERMANENT_LOGO_KEY);
+  } catch (e) {}
+}
 
 const defaultData = {
   biz: {
@@ -367,7 +397,7 @@ const defaultData = {
     phone: '050-0000000',
     taxId: '',
     vatRate: 18,
-    logo: ''
+    logo: getSavedLogo()
   },
   customers: [
     { id: 'c1', name: 'דניאל כהן', phone: '052-4411223', city: 'כרמיאל', notes: 'מטבח מודרני + אי אלון מבוקע' },
@@ -439,26 +469,38 @@ let draftQuote = null;
 const urlParams = new URLSearchParams(location.search);
 let clientSignModeId = urlParams.get('sign') || '';
 let clientSignToken = urlParams.get('t') || '';
+let justSignedThanks = false;
 let searchTerm = '';
 
 function loadState() {
+  const permLogo = getSavedLogo();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      parsed.quotes = (parsed.quotes || []).map(q => ({
-        ...q,
-        signToken: q.signToken || genToken(),
-        locked: Boolean(q.locked || q.sig)
-      }));
+      parsed.biz = parsed.biz || {};
+      const resolvedLogo = parsed.biz.logo || permLogo || '';
+      if (resolvedLogo) setSavedLogo(resolvedLogo);
+      parsed.biz.logo = resolvedLogo;
+      parsed.quotes = (parsed.quotes || []).map(q => {
+        const isLocked = Boolean(q.locked || q.sig);
+        return {
+          ...q,
+          locked: isLocked,
+          signToken: isLocked ? '' : (q.signToken || genToken())
+        };
+      });
       return parsed;
     }
   } catch (e) {}
-  return JSON.parse(JSON.stringify(defaultData));
+  const fresh = JSON.parse(JSON.stringify(defaultData));
+  fresh.biz.logo = permLogo;
+  return fresh;
 }
 
 function saveState() {
   try {
+    if (db.biz?.logo) setSavedLogo(db.biz.logo);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
   } catch (e) {}
 }
@@ -495,7 +537,7 @@ function syncBrand() {
 }
 
 function getSignLink(q) {
-  const tok = q.signToken || '';
+  const tok = q.locked ? '' : (q.signToken || '');
   return `${location.origin}${location.pathname}?sign=${encodeURIComponent(q.id)}&t=${encodeURIComponent(tok)}`;
 }
 
@@ -505,11 +547,11 @@ function getWaHref(q) {
   if (phone.startsWith('0')) phone = '972' + phone.slice(1);
   const t = calcQuote(q);
   const link = getSignLink(q);
-  const actionLine = q.locked
-    ? `✔ ההצעה נחתמה ונעולה (לא ניתן לחתום פעמיים).\nצפייה במסמך החתום:\n${link}`
+  const statusLine = q.locked
+    ? `✔ המסמך נחתם ואושר (${q.signedAt}). לצפייה במסמך:\n${link}`
     : `קישור לחתימה חד-פעמית על ההצעה (ננעל מיד לאחר החתימה):\n${link}`;
   const modelLine = q.model3d ? `\nהדמיית 3D:\n${q.model3d}` : '';
-  const text = `שלום ${c ? c.name : 'לקוח'},\nהצעת מחיר מס׳ ${q.num} מ-${db.biz.name}:\nפרויקט: ${q.title}\nסה״כ לתשלום: ${money(t.total)}${modelLine}\n\n${actionLine}`;
+  const text = `שלום ${c ? c.name : 'לקוח'},\nהצעה / קבלה מס׳ ${q.num} מ-${db.biz.name}:\nפרויקט: ${q.title}\nסה״כ לתשלום: ${money(t.total)}${modelLine}\n\n${statusLine}`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
 
@@ -534,18 +576,21 @@ function render() {
   syncBrand();
   renderNav();
 
+  const shell = $('appShell');
   if (clientSignModeId) {
+    shell.classList.add('client-only');
     renderClientSignScreen(clientSignModeId, clientSignToken);
     return;
   }
+  shell.classList.remove('client-only');
 
   const titles = {
     dashboard: ['לוח בקרה ראשי', 'מבט על בזמן אמת על הסדנה, ההזמנות והרווחיות'],
-    quotes: ['הצעות מחיר וחתימה דיגיטלית', 'בניית מפרט, צירוף הדמיית 3D, חתימה חד-פעמית והדפסת A4'],
+    quotes: ['הצעות מחיר וחתימה דיגיטלית', 'בניית מפרט, צירוף הדמיית 3D, חתימה חד-פעמית, PDF ו-WhatsApp'],
     workshop: ['ניהול ייצור בסדנה (Kanban)', 'מעקב שלבים: מדידות 3D → חיתוך ו-CNC → הרכבה וצבע → התקנה'],
     customers: ['ניהול לקוחות', 'תיקי לקוחות, פרטי התקשרות והיסטוריית עבודות'],
     finance: ['רכש חומרים, הכנסות ותזרים', 'מעקב אחרי קניית עץ ופרזול מול גבייה מלקוחות'],
-    settings: ['מחירון חומרים והגדרות העסק', 'העלאת לוגו (לכותרת ולסימן מים ב-A4) ועדכון מחירון']
+    settings: ['מחירון חומרים והגדרות העסק', 'העלאת לוגו חד-פעמית (לכותרת ולסימן מים ב-A4) ועדכון מחירון']
   };
   $('pageTitle').textContent = titles[activeTab][0];
   $('pageSub').textContent = titles[activeTab][1];
@@ -607,8 +652,8 @@ function render() {
               </div>
               <div class="row" style="margin:0">
                 ${q.locked ? '<span class="badge ok">✔ חתום ונעול</span>' : '<span class="badge wait">ממתין לחתימה</span>'}
-                <button onclick="openA4('${esc(q.id)}')">מסמך A4</button>
-                <button data-signpreview="${esc(q.id)}">מסך חתימת לקוח</button>
+                <button onclick="openA4('${esc(q.id)}', true)">PDF / A4</button>
+                <a class="btn wa" href="${getWaHref(q)}" target="_blank" rel="noopener">WhatsApp</a>
               </div>
             </div>
           `;
@@ -680,14 +725,13 @@ function render() {
           </div>
           <div class="row" style="margin:0">
             <button class="main" data-act="saveQuote">שמור הצעה</button>
-            ${draftQuote.id ? `<button onclick="openA4('${esc(draftQuote.id)}')">תצוגת A4 + לוגו</button>` : ''}
-            ${draftQuote.id ? `<button class="wood" data-signpreview="${esc(draftQuote.id)}">פתח קישור חתימה</button>` : ''}
-            ${draftQuote.id ? `<a class="btn wa" href="${getWaHref(draftQuote)}" target="_blank" rel="noopener">שלח קישור ב-WhatsApp</a>` : ''}
+            ${draftQuote.id ? `<button onclick="openA4('${esc(draftQuote.id)}', true)">שמור / הדפס PDF</button>` : ''}
+            ${draftQuote.id ? `<a class="btn wa" href="${getWaHref(draftQuote)}" target="_blank" rel="noopener">שלח ב-WhatsApp</a>` : ''}
           </div>
         </div>
         ${draftQuote.id ? `
           <div class="link-chip">
-            <b>קישור חתימה חד-פעמי (ננעל אחרי חתימה אחת):</b><br>
+            <b>קישור חתימה חד-פעמי ללקוח (חלון חתימה בלבד, ננעל אחרי חתימה אחת):</b><br>
             <a href="${esc(getSignLink(draftQuote))}" target="_blank" rel="noopener">${esc(getSignLink(draftQuote))}</a>
           </div>
         ` : ''}
@@ -714,10 +758,9 @@ function render() {
               </div>
               <div class="row" style="margin:0">
                 <button data-editquote="${esc(q.id)}">ערוך</button>
-                <button onclick="openA4('${esc(q.id)}')">A4</button>
-                <button data-signpreview="${esc(q.id)}">חתימה</button>
-                <button class="wood" data-tojob="${esc(q.id)}">העבר לייצור</button>
+                <button onclick="openA4('${esc(q.id)}', true)">PDF / A4</button>
                 <a class="btn wa" href="${getWaHref(q)}" target="_blank" rel="noopener">WhatsApp</a>
+                <button class="wood" data-tojob="${esc(q.id)}">העבר לייצור</button>
                 <button class="danger" data-delquote="${esc(q.id)}">מחק</button>
               </div>
             </div>
@@ -854,7 +897,7 @@ function render() {
   } else if (activeTab === 'settings') {
     html = `
       <div class="card">
-        <h2>פרטי העסק והלוגו</h2>
+        <h2>פרטי העסק והלוגו הקבוע</h2>
         <div class="row">
           <input id="bName" class="grow" placeholder="שם הנגרייה" value="${esc(db.biz.name)}">
           <input id="bPhone" class="grow" placeholder="טלפון העסק" value="${esc(db.biz.phone)}">
@@ -862,8 +905,10 @@ function render() {
           <input id="bVat" class="num" type="number" placeholder="מע״מ %" value="${esc(db.biz.vatRate)}">
         </div>
         <div class="row">
-          <label>לוגו העסק (יופיע בכותרת וכסימן מים ב-A4): <input type="file" id="bLogo" accept="image/*"></label>
+          <label>לוגו קבוע (מופיע בכותרת וכסימן מים ב-A4): <input type="file" id="bLogo" accept="image/*"></label>
+          ${db.biz.logo ? `<img src="${esc(db.biz.logo)}" alt="לוגו שמור" style="height:46px;border-radius:8px;border:1px solid var(--line);background:#fff;padding:2px">` : ''}
           <button class="main" data-act="saveBiz">שמור הגדרות</button>
+          ${db.biz.logo ? `<button class="danger" data-act="clearLogo">הסר לוגו שמור</button>` : ''}
         </div>
       </div>
 
@@ -890,33 +935,33 @@ function render() {
   $('view').innerHTML = html;
 }
 
+// חלון חתימה ייעודי ללקוח — ללא תפריטי ניהול, עם נעילה לאחר חתימה אחת ותודה
 function renderClientSignScreen(qId, tok) {
   const q = db.quotes.find(x => x.id === qId);
-  $('pageTitle').textContent = 'אישור הצעת מחיר וחתימה דיגיטלית';
-  $('pageSub').textContent = db.biz.name || 'Wood Art Karem';
+  $('pageTitle').textContent = db.biz.name || 'Wood Art Karem';
+  $('pageSub').textContent = 'אישור הצעת מחיר וחתימה דיגיטלית';
 
   if (!q) {
-    $('view').innerHTML = `<div class="card"><h2>הצעה לא נמצאה</h2><button data-act="exitSign">חזרה למערכת</button></div>`;
+    $('view').innerHTML = `<div class="card"><h2>המסמך לא נמצא</h2><small>ייתכן שהקישור אינו תקין.</small></div>`;
     return;
   }
 
   const c = db.customers.find(x => x.id === q.custId);
   const t = calcQuote(q);
-  const validToken = !q.signToken || tok === q.signToken;
-  const alreadyUsed = Boolean(q.locked || q.sig || !validToken);
+  const tokenMatches = Boolean(q.signToken && tok && tok === q.signToken);
+  const isAlreadyLocked = Boolean(q.locked || q.sig || !tokenMatches);
 
   $('view').innerHTML = `
     <div class="card">
       <div class="row" style="justify-content:space-between">
         <div>
-          <span class="badge">הצעה #${esc(q.num)}</span>
+          <span class="badge">מסמך #${esc(q.num)}</span>
           <h2 style="margin:6px 0 2px">${esc(q.title)}</h2>
           <small>לכבוד: <b>${esc(c?.name || 'לקוח')}</b> • תאריך: ${esc(q.date)}</small>
         </div>
         <div class="row" style="margin:0">
           ${q.model3d ? `<a class="btn wood" href="${esc(q.model3d)}" target="_blank" rel="noopener">צפה בהדמיית 3D</a>` : ''}
-          <button onclick="openA4('${esc(q.id)}')">הדפסה / PDF (A4)</button>
-          <button data-act="exitSign">חזרה לניהול</button>
+          <button onclick="openA4('${esc(q.id)}', true)">PDF / A4</button>
         </div>
       </div>
 
@@ -927,27 +972,32 @@ function renderClientSignScreen(qId, tok) {
         </tbody>
       </table>
       <div style="text-align:left;font-size:1.25rem;font-weight:700">סה״כ לתשלום: ${money(t.total)}</div>
+      ${q.notes ? `<div style="margin-top:8px"><small>הערות: ${esc(q.notes)}</small></div>` : ''}
     </div>
 
     <div class="card">
-      ${alreadyUsed ? `
-        <span class="badge ok">✔ קישור החתימה כבר נוצל וננעל — ניתן לחתום פעם אחת בלבד</span>
-        ${q.signedAt ? `<p style="margin:8px 0 4px"><b>נחתם ע״י:</b> ${esc(q.signerName || c?.name || 'לקוח')} | <b>מועד:</b> ${esc(q.signedAt)}</p>` : ''}
-        ${q.sig ? `<img src="${q.sig}" style="max-width:300px;border:1px solid var(--line);border-radius:8px;background:#fff;margin-top:6px">` : ''}
+      ${isAlreadyLocked ? `
+        <span class="badge ok">✔ חתימה בוצעה — המסמך נעול</span>
+        <div class="thanks-box">
+          <h2 style="margin:0 0 6px;color:var(--ok)">תודה רבה על האישור והחתימה!</h2>
+          <div>קישור זה חד-פעמי וננעל אוטומטית כדי למנוע חתימה כפולה.</div>
+          ${q.signedAt ? `<small style="display:block;margin-top:6px">נחתם ע״י: <b>${esc(q.signerName || c?.name || 'לקוח')}</b> בתאריך: ${esc(q.signedAt)}</small>` : ''}
+          ${q.sig ? `<img src="${q.sig}" style="max-width:280px;border:1px solid var(--line);border-radius:8px;background:#fff;margin-top:10px">` : ''}
+        </div>
       ` : `
-        <h2>חתימה דיגיטלית חד-פעמית לאישור העסקה</h2>
-        <small>קישור זה תקף לחתימה אחת בלבד — מיד לאחר החתימה הוא יינעל לצמיתות.</small>
+        <h2>חתימה דיגיטלית חד-פעמית לאישור ההצעה</h2>
+        <small>שימו לב: קישור זה מיועד לחתימה אחת בלבד. מיד לאחר השליחה יופיע אישור תודה והקישור יינעל.</small>
         <div class="row" style="margin-top:8px"><input id="signerNameInp" class="grow" placeholder="שם מלא של החותם" value="${esc(c?.name || '')}"></div>
         <canvas id="sigCanvas" width="560" height="170"></canvas>
         <div class="row" style="margin-top:8px">
           <button id="clearSigBtn">נקה חתימה</button>
-          <button class="main" id="confirmSigBtn">אשר וחתום סופית</button>
+          <button class="main" id="confirmSigBtn">אשר וחתום</button>
         </div>
       `}
     </div>
   `;
 
-  if (!alreadyUsed) {
+  if (!isAlreadyLocked) {
     const cvs = $('sigCanvas'), ctx = cvs.getContext('2d');
     let down = false, hasInk = false;
     ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = '#14264c';
@@ -960,7 +1010,11 @@ function renderClientSignScreen(qId, tok) {
     cvs.onpointerup = cvs.onpointercancel = () => { down = false; };
     $('clearSigBtn').onclick = () => { ctx.clearRect(0, 0, 560, 170); hasInk = false; };
     $('confirmSigBtn').onclick = () => {
-      if (q.locked || q.sig) { toast('המסמך כבר נחתם וננעל'); render(); return; }
+      if (q.locked || q.sig) {
+        justSignedThanks = true;
+        render();
+        return;
+      }
       if (!hasInk) { toast('נא לחתום על המשטח לפני האישור'); return; }
       q.sig = cvs.toDataURL('image/png');
       q.signedAt = new Date().toLocaleString('he-IL');
@@ -968,19 +1022,19 @@ function renderClientSignScreen(qId, tok) {
       q.locked = true;
       q.signToken = '';
       clientSignToken = '';
+      justSignedThanks = true;
       saveState();
-      toast('החתימה נשמרה והקישור ננעל לחתימה חד-פעמית!');
       render();
     };
   }
 }
 
-window.openA4 = function(qId) {
+window.openA4 = function(qId, autoPrint = false) {
   const q = (draftQuote && draftQuote.id === qId) ? draftQuote : db.quotes.find(x => x.id === qId);
   if (!q) return;
   const c = db.customers.find(x => x.id === q.custId);
   const t = calcQuote(q);
-  const logo = db.biz.logo;
+  const logo = db.biz.logo || getSavedLogo();
 
   $('a4-modal').style.display = 'block';
   $('a4-modal').innerHTML = `
@@ -1000,7 +1054,7 @@ window.openA4 = function(qId) {
             </div>
           </div>
           <div style="text-align:left">
-            <div style="font-size:20px;font-weight:700;color:#1e563f">הצעת מחיר / הזמנת עבודה</div>
+            <div style="font-size:20px;font-weight:700;color:#1e563f">הצעת מחיר / הזמנה / קבלה</div>
             <div style="font-size:13px"><b>מס׳ מסמך:</b> ${esc(q.num)}</div>
             <div style="font-size:13px"><b>תאריך:</b> ${esc(q.date)}</div>
           </div>
@@ -1050,6 +1104,10 @@ window.openA4 = function(qId) {
       </div>
     </div>
   `;
+
+  if (autoPrint) {
+    setTimeout(() => { window.print(); }, 180);
+  }
 };
 
 document.addEventListener('input', e => {
@@ -1090,18 +1148,6 @@ document.addEventListener('click', async e => {
   if (d.nav) {
     clientSignModeId = '';
     activeTab = d.nav;
-    render();
-  }
-  else if (d.act === 'exitSign') {
-    clientSignModeId = '';
-    clientSignToken = '';
-    history.replaceState(null, '', location.pathname);
-    render();
-  }
-  else if (d.signpreview) {
-    const found = db.quotes.find(x => x.id === d.signpreview);
-    clientSignModeId = d.signpreview;
-    clientSignToken = found?.signToken || '';
     render();
   }
   else if (d.act === 'resetDraft') {
@@ -1261,9 +1307,16 @@ document.addEventListener('click', async e => {
     saveState();
     render();
   }
+  else if (d.act === 'clearLogo') {
+    db.biz.logo = '';
+    setSavedLogo('');
+    saveState();
+    toast('הלוגו הקבוע הוסר');
+    render();
+  }
   else if (d.act === 'saveBiz') {
     const file = $('bLogo')?.files?.[0];
-    let logo = db.biz.logo || '';
+    let logo = db.biz.logo || getSavedLogo() || '';
     if (file) {
       logo = await new Promise(res => {
         const r = new FileReader();
@@ -1271,6 +1324,7 @@ document.addEventListener('click', async e => {
         r.readAsDataURL(file);
       });
     }
+    if (logo) setSavedLogo(logo);
     db.biz = {
       name: $('bName').value.trim() || 'Wood Art Karem',
       phone: $('bPhone').value.trim(),
@@ -1279,7 +1333,7 @@ document.addEventListener('click', async e => {
       logo
     };
     saveState();
-    toast('הגדרות העסק והלוגו נשמרו!');
+    toast('הגדרות העסק והלוגו הקבוע נשמרו!');
     render();
   }
 });
