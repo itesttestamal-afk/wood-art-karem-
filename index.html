@@ -213,6 +213,18 @@ button.danger:hover{border-color:var(--bad);background:rgba(198,40,40,.06)}
   padding:12px;
   margin-top:12px;
 }
+.ledger-footer-send{
+  background:#fff;
+  border:1.5px solid #1b7a43;
+  border-radius:9px;
+  padding:12px 14px;
+  margin-top:14px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+}
 .list-row{
   display:flex;
   justify-content:space-between;
@@ -407,7 +419,7 @@ const app = initializeApp(firebaseConfig);
 const firestoreDb = getFirestore(app);
 const cloudDocRef = doc(firestoreDb, "wak_erp_v6", "main");
 
-const STORAGE_KEY = 'wak_studio_erp_v12_cache';
+const STORAGE_KEY = 'wak_studio_erp_v13_cache';
 const LOGO_SRC = './logo.jpg';
 const genToken = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 const todayStr = () => new Date().toLocaleDateString('he-IL');
@@ -584,10 +596,6 @@ function getQuotePaid(quoteId) {
     .reduce((s, p) => s + Number(p.amount || 0), 0);
 }
 
-// חישוב מדויק:
-// עסקה - שולם = חוב שנשאר
-// הזמנות = סכום ההזמנות שלך
-// רווח = שולם - הזמנות (או עסקה - הזמנות כשמשולם)
 function getCustomerSummary(custId) {
   const deals = db.quotes.filter(q => q.custId === custId);
   const dealsTotal = deals.reduce((s, q) => s + calcQuote(q).total, 0);
@@ -600,7 +608,6 @@ function getCustomerSummary(custId) {
 
   const debtLeft = Math.max(0, dealsTotal - paidAmount);
   const profitFromPaid = paidAmount - ordersTotal;
-  const dealProfit = dealsTotal - ordersTotal;
 
   return {
     deals,
@@ -610,8 +617,7 @@ function getCustomerSummary(custId) {
     custPayments,
     paidAmount,
     debtLeft,
-    profitFromPaid,
-    dealProfit
+    profitFromPaid
   };
 }
 
@@ -620,6 +626,46 @@ function getWaUrlForCustomer(custId, text) {
   let phone = (c?.phone || '').replace(/\D/g, '');
   if (phone.startsWith('0')) phone = '972' + phone.slice(1);
   return (phone ? `https://wa.me/${phone}` : 'https://wa.me/') + `?text=${encodeURIComponent(text)}`;
+}
+
+function getFullLedgerWaUrl(custId) {
+  const c = db.customers.find(x => x.id === custId);
+  if (!c) return 'https://wa.me/';
+  const st = getCustomerSummary(custId);
+
+  const lines = [
+    `שלום ${c.name},`,
+    `פירוט כרטסת מלא מ-${db.biz.name}:`,
+    ``,
+    `📌 עסקאות:`
+  ];
+
+  if (st.deals.length) {
+    st.deals.forEach(q => {
+      lines.push(`• #${q.num} ${q.title} (${q.date || ''}) — ${money(calcQuote(q).total)}`);
+    });
+  } else {
+    lines.push(`• אין עסקאות רשומות`);
+  }
+
+  lines.push(``, `💳 תשלומים שבוצעו:`);
+  if (st.custPayments.length) {
+    st.custPayments.forEach(p => {
+      lines.push(`• בתאריך ${p.date}: שולם ${money(p.amount)} (קבלה #${p.receiptNum}${p.method ? ', ' + p.method : ''})`);
+    });
+  } else {
+    lines.push(`• עדיין לא בוצעו תשלומים`);
+  }
+
+  lines.push(
+    ``,
+    `📊 סיכום:`,
+    `סה״כ עסקאות: ${money(st.dealsTotal)}`,
+    `סה״כ שולם: ${money(st.paidAmount)}`,
+    `יתרה / חוב לתשלום: ${money(st.debtLeft)}`
+  );
+
+  return getWaUrlForCustomer(custId, lines.join('\n'));
 }
 
 function getWaUrlForPayment(payId) {
@@ -887,7 +933,7 @@ function render() {
     dashboard: ['חדר בקרה', 'עסקאות, תשלומים, חובות לקוחות, הזמנות ורווחים'],
     customers: ['כרטסות לקוחות', 'ניהול כרטסת לקוח, תשלומים, חובות והזמנות'],
     orders: ['הזמנות', 'רשימת מוצרים, כמות וחישוב לפי כמויות, סינון והזמנות'],
-    quotes: ['הצעות ועסקאות', 'תיאור עבודה ומחיר, הורדת מע״מ בלחיצה, בחירה אם הולך לביצוע והדפסה'],
+    quotes: ['הצעות ועסקאות', 'תיאור עבודה ומחיר, חישוב / ביטול מע״מ, ביצוע והדפסה'],
     settings: ['מחירון ופרטי עסק', 'פרטי העסק ורשימת מוצרים / מחירון קבוע']
   };
   $('pageTitle').textContent = titles[activeTab][0];
@@ -1061,6 +1107,14 @@ function render() {
                   </div>
                 `).join('') || '<div style="margin-top:6px"><small>אין הזמנות רשומות ללקוח זה.</small></div>'}
               </div>
+
+              <div class="ledger-footer-send">
+                <div>
+                  <b>שליחת כל היסטוריית הכרטסת ל-${esc(activeCust.name)}</b>
+                  <small style="display:block;color:var(--mute)">כולל כל העסקאות, התשלומים לפי תאריך, סה״כ שולם והחוב שנותר</small>
+                </div>
+                <a class="btn wa" href="${getFullLedgerWaUrl(activeCust.id)}" target="_blank" rel="noopener">שלח את כל הכרטסת ב-WhatsApp</a>
+              </div>
             </div>
           `;
         })() : '<small>אין לקוחות להצגה.</small>'}
@@ -1156,7 +1210,7 @@ function render() {
         <div class="row" style="justify-content:space-between">
           <h2 style="margin:0">${draftQuote.id ? 'עריכת עסקה #' + esc(draftQuote.num) : 'עסקה / הצעה חדשה'}</h2>
           <div class="row" style="margin:0">
-            <button class="wood" data-act="toggleVat">${draftQuote.vat ? 'הורד מע״מ' : 'הוסף מע״מ'}</button>
+            <button class="wood" data-act="toggleVat">${draftQuote.vat ? 'ביטול מע״מ' : 'חישוב מע״מ'}</button>
             <button data-act="resetDraft">+ חדש</button>
           </div>
         </div>
