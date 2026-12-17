@@ -124,7 +124,7 @@ h2{font-size:1.08rem;margin:0 0 12px;font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .row:last-child{margin-bottom:0}
 .grow{flex:1 1 170px}
-.num{width:125px}
+.num{width:130px}
 input,select,textarea{
   font:inherit;
   color:var(--ink);
@@ -161,20 +161,6 @@ button.danger:hover{border-color:var(--bad);background:rgba(198,40,40,.06)}
 
 .debt-red{color:var(--bad)!important;font-weight:700}
 .paid-green{color:var(--ok)!important;font-weight:700}
-
-.tab-bar{
-  display:flex;
-  gap:6px;
-  flex-wrap:wrap;
-  margin:12px 0;
-  padding-bottom:8px;
-  border-bottom:1px solid var(--line);
-}
-.subtab-btn.on{
-  background:var(--wood);
-  color:#fff;
-  border-color:var(--wood);
-}
 
 .badge{
   display:inline-block;
@@ -229,6 +215,18 @@ button.danger:hover{border-color:var(--bad);background:rgba(198,40,40,.06)}
   border-radius:8px;
   background:var(--surface-alt);
   margin-top:6px;
+}
+.list-row.jump-row{
+  cursor:pointer;
+  transition:.15s;
+}
+.list-row.jump-row:hover{
+  border-color:var(--wood);
+  background:#fff;
+}
+.list-row.highlighted{
+  border-color:var(--acc);
+  background:rgba(30,86,63,.07);
 }
 .link-chip{
   background:var(--surface-alt);
@@ -365,7 +363,7 @@ canvas{
     <div class="topbar">
       <div>
         <h1 id="pageTitle">חדר בקרה</h1>
-        <small id="pageSub">סיכום כרטסות לקוחות, הכנסות, הוצאות וחובות</small>
+        <small id="pageSub">סיכום כרטסות לקוחות, הכנסות, הזמנות וחובות</small>
       </div>
       <div class="row top-actions" style="margin:0">
         <button class="main" data-nav="quotes">+ עסקה / הצעה</button>
@@ -397,7 +395,7 @@ const app = initializeApp(firebaseConfig);
 const firestoreDb = getFirestore(app);
 const cloudDocRef = doc(firestoreDb, "wak_erp_v6", "main");
 
-const STORAGE_KEY = 'wak_studio_erp_v7_cache';
+const STORAGE_KEY = 'wak_studio_erp_v8_cache';
 const LOGO_SRC = './logo.jpg';
 const genToken = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 const todayStr = () => new Date().toLocaleDateString('he-IL');
@@ -405,7 +403,7 @@ const todayStr = () => new Date().toLocaleDateString('he-IL');
 const defaultData = {
   biz: { name: 'Wood Art Karem', phone: '050-0000000', vatRate: 18 },
   customers: [
-    { id: 'c1', name: 'קארם', phone: '0547707373', city: 'כסרא' }
+    { id: 'c1', custNum: '101', name: 'קארם', phone: '0547707373', city: 'כסרא' }
   ],
   catalog: [
     { code: 'K-BIRCH', name: 'ארון מטבח בירץ׳ מלא + פורניר אלון (מ״ר)', price: 2450 },
@@ -415,43 +413,75 @@ const defaultData = {
   ],
   quotes: [],
   payments: [],
-  expenses: [], // הוצאות / הזמנות חומרים ללקוח: { id, custId, orderNum, cat, desc, amount, date }
-  viewDoc: null   // מסמך קבלה/הזמנה משותף דרך קישור
+  orders: [] // { id, custId, orderNum, desc, amount, date, monthKey }
 };
+
+function parseMonthKey(dateStr) {
+  const parts = String(dateStr || '').split(/[./-]/).map(s => s.trim());
+  if (parts.length >= 3) {
+    const m = parts[1].padStart(2, '0');
+    const y = parts[2].length === 2 ? '20' + parts[2] : parts[2];
+    return `${y}-${m}`;
+  }
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
 
 function normalizeData(parsed) {
   const base = JSON.parse(JSON.stringify(defaultData));
   if (!parsed || typeof parsed !== 'object') return base;
+  const customers = Array.isArray(parsed.customers) && parsed.customers.length
+    ? parsed.customers.map((c, idx) => ({ ...c, custNum: String(c.custNum || (101 + idx)) }))
+    : base.customers;
+
+  const rawOrders = Array.isArray(parsed.orders)
+    ? parsed.orders
+    : (Array.isArray(parsed.expenses) ? parsed.expenses : []);
+
   return {
     biz: Object.assign({}, base.biz, parsed.biz || {}),
-    customers: Array.isArray(parsed.customers) && parsed.customers.length ? parsed.customers : base.customers,
+    customers,
     catalog: Array.isArray(parsed.catalog) ? parsed.catalog : base.catalog,
     quotes: (parsed.quotes || []).map(q => {
       const isLocked = Boolean(q.locked || q.sig);
       return {
         ...q,
-        custId: q.custId || (parsed.customers?.[0]?.id || 'c1'),
+        custId: q.custId || (customers[0]?.id || 'c1'),
         goToWork: q.goToWork !== undefined ? Boolean(q.goToWork) : true,
         locked: isLocked,
         signToken: isLocked ? '' : (q.signToken || genToken())
       };
     }),
     payments: Array.isArray(parsed.payments) ? parsed.payments : [],
-    expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
-    viewDoc: parsed.viewDoc || null
+    orders: rawOrders.map((r, idx) => ({
+      id: r.id || ('ord_' + idx),
+      custId: r.custId || (customers[0]?.id || 'c1'),
+      orderNum: String(r.orderNum || (2001 + idx)),
+      desc: r.desc || '',
+      amount: Number(r.amount || 0),
+      date: r.date || todayStr(),
+      monthKey: r.monthKey || parseMonthKey(r.date)
+    }))
   };
 }
 
 let db = loadLocalCache();
 let activeTab = 'dashboard';
-let custSubTab = 'overview'; // 'overview' | 'orders'
 let draftQuote = null;
 const urlParams = new URLSearchParams(location.search);
 let clientSignModeId = urlParams.get('sign') || '';
 let clientSignToken = urlParams.get('t') || '';
-let sharedDocId = urlParams.get('doc') || '';
 let selectedCustId = db.customers[0]?.id || '';
 let ignoreNextSnapshot = false;
+
+// מסננים ללשונית "הזמנות"
+let orderFilters = {
+  date: '',
+  month: '',
+  custName: '',
+  custNum: '',
+  highlightId: ''
+};
 
 function loadLocalCache() {
   try {
@@ -534,11 +564,12 @@ function getQuotePaid(quoteId) {
     .reduce((s, p) => s + Number(p.amount || 0), 0);
 }
 
+// הזמנות יורדות מהעסקה של הלקוח
 function getCustomerSummary(custId) {
   const deals = db.quotes.filter(q => q.custId === custId);
   const dealsTotal = deals.reduce((s, q) => s + calcQuote(q).total, 0);
 
-  const custOrders = db.expenses.filter(r => r.custId === custId);
+  const custOrders = db.orders.filter(r => r.custId === custId);
   const ordersTotal = custOrders.reduce((s, r) => s + Number(r.amount || 0), 0);
 
   const dealAfterOrders = Math.max(0, dealsTotal - ordersTotal);
@@ -546,8 +577,7 @@ function getCustomerSummary(custId) {
   const custPayments = db.payments.filter(p => p.custId === custId);
   const paidAmount = custPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
 
-  const debtLeft = Math.max(0, dealsTotal - paidAmount);
-  // קיזוז הזמנות החומרים מההכנסות שגבית מהלקוח
+  const debtLeft = Math.max(0, dealAfterOrders - paidAmount);
   const netFromPaid = paidAmount - ordersTotal;
 
   return {
@@ -570,7 +600,6 @@ function getWaUrlForCustomer(custId, text) {
   return (phone ? `https://wa.me/${phone}` : 'https://wa.me/') + `?text=${encodeURIComponent(text)}`;
 }
 
-// יצירת תמונת PNG עם הלוגו לשיתוף ישיר ב-WhatsApp / נייד
 async function shareBrandedDocImage(titleText, subtitleText, lines, fileName) {
   try {
     const cvs = document.createElement('canvas');
@@ -598,7 +627,6 @@ async function shareBrandedDocImage(titleText, subtitleText, lines, fileName) {
       ctx.globalAlpha = 0.08;
       ctx.drawImage(logoImg, 200, 340, 500, 500);
       ctx.restore();
-
       ctx.drawImage(logoImg, 64, 60, 120, 120);
     }
 
@@ -637,13 +665,11 @@ async function shareBrandedDocImage(titleText, subtitleText, lines, fileName) {
 
     const blob = await new Promise(res => cvs.toBlob(res, 'image/png'));
     if (blob && navigator.canShare) {
-      const file = new File([blob], fileName || 'receipt.png', { type: 'image/png' });
+      const file = new File([blob], fileName || 'doc.png', { type: 'image/png' });
       if (navigator.canShare({ files: [file] })) {
         await navigator.share({ title: titleText, text: `${titleText} — ${db.biz.name}`, files: [file] });
-        return;
       }
     }
-    toast('המסמך נפתח עם הלוגו — אפשר לשמור או לשלוח');
   } catch (e) {}
 }
 
@@ -653,18 +679,16 @@ function getWaUrlForPayment(payId) {
   const c = db.customers.find(x => x.id === p.custId);
   const q = db.quotes.find(x => x.id === p.quoteId);
   const st = getCustomerSummary(p.custId);
-  const docLink = `${location.origin}${location.pathname}?doc=${encodeURIComponent(p.id)}`;
-  const text = `שלום ${c ? c.name : 'לקוח'},\nקבלה מס׳ ${p.receiptNum} מ-${db.biz.name}\nתאריך: ${p.date}\nסכום ששולם: ${money(p.amount)}${q ? `\nעבור: ${q.title}` : ''}\nסה״כ שולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}\nצפייה בקבלה עם לוגו:\n${docLink}`;
+  const text = `שלום ${c ? c.name : 'לקוח'},\nקבלה מס׳ ${p.receiptNum} מ-${db.biz.name}\nתאריך: ${p.date}\nסכום ששולם: ${money(p.amount)}${q ? `\nעבור: ${q.title}` : ''}\nסה״כ שולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
   return getWaUrlForCustomer(p.custId, text);
 }
 
 function getWaUrlForOrder(ordId) {
-  const r = db.expenses.find(x => x.id === ordId);
+  const r = db.orders.find(x => x.id === ordId);
   if (!r) return 'https://wa.me/';
   const c = db.customers.find(x => x.id === r.custId);
   const st = getCustomerSummary(r.custId);
-  const docLink = `${location.origin}${location.pathname}?doc=${encodeURIComponent(r.id)}`;
-  const text = `שלום ${c ? c.name : 'לקוח'},\nהזמנת חומרים #${r.orderNum || ''} מ-${db.biz.name}\nתאריך: ${r.date}\nפירוט: ${r.desc}\nסכום הזמנה: ${money(r.amount)}\nיתרה מהתשלום (אחרי קיזוז הזמנות): ${money(st.netFromPaid)}\nצפייה בהזמנה עם לוגו:\n${docLink}`;
+  const text = `שלום ${c ? c.name : 'לקוח'},\nהזמנה #${r.orderNum} מ-${db.biz.name}\nתאריך: ${r.date}\nפירוט: ${r.desc}\nסכום הזמנה: ${money(r.amount)}\nעסקה אחרי הזמנות: ${money(st.dealAfterOrders)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
   return getWaUrlForCustomer(r.custId, text);
 }
 
@@ -672,7 +696,7 @@ function getWaUrlForQuote(q) {
   const c = db.customers.find(x => x.id === q.custId);
   const st = getCustomerSummary(q.custId);
   const t = calcQuote(q);
-  const text = `שלום ${c ? c.name : 'לקוח'},\n${db.biz.name} — מסמך #${q.num}\nפרויקט: ${q.title}\nסה״כ עסקה: ${money(t.total)}\nהזמנות חומרים: ${money(st.ordersTotal)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
+  const text = `שלום ${c ? c.name : 'לקוח'},\n${db.biz.name} — מסמך #${q.num}\nפרויקט: ${q.title}\nסה״כ עסקה: ${money(t.total)}\nהזמנות: ${money(st.ordersTotal)}\nעסקה אחרי הזמנות: ${money(st.dealAfterOrders)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
   return getWaUrlForCustomer(q.custId, text);
 }
 
@@ -695,26 +719,26 @@ window.sharePaymentWithLogo = async function(payId) {
 };
 
 window.shareOrderWithLogo = async function(ordId) {
-  const r = db.expenses.find(x => x.id === ordId);
+  const r = db.orders.find(x => x.id === ordId);
   if (!r) return;
   const c = db.customers.find(x => x.id === r.custId);
   const st = getCustomerSummary(r.custId);
   window.openOrderDoc(ordId, false);
   await shareBrandedDocImage(
-    `הזמנת חומרים #${r.orderNum || ''}`,
-    `תאריך: ${r.date} • לקוח: ${c?.name || ''}`,
+    `הזמנה #${r.orderNum}`,
+    `תאריך: ${r.date} • לקוח: ${c?.name || ''} (#${c?.custNum || ''})`,
     [
-      { text: `סוג: ${r.cat}`, bold: true },
-      { text: `פירוט: ${r.desc}` },
+      { text: `פירוט: ${r.desc}`, bold: true },
       { text: `סכום הזמנה: ${money(r.amount)}`, bold: true, color: '#a46b39' },
-      { text: `יתרה מהתשלום (אחרי קיזוז): ${money(st.netFromPaid)}`, bold: true }
+      { text: `עסקה אחרי הזמנות: ${money(st.dealAfterOrders)}`, bold: true },
+      { text: `חוב שנשאר: ${money(st.debtLeft)}`, bold: true, color: st.debtLeft > 0 ? '#c62828' : '#1b7340' }
     ],
-    `order-${r.orderNum || r.id}.png`
+    `order-${r.orderNum}.png`
   );
 };
 
 window.openOrderDoc = function(ordId, autoPrint = true) {
-  const r = db.expenses.find(x => x.id === ordId);
+  const r = db.orders.find(x => x.id === ordId);
   if (!r) return;
   const c = db.customers.find(x => x.id === r.custId);
   const st = getCustomerSummary(r.custId);
@@ -737,23 +761,22 @@ window.openOrderDoc = function(ordId, autoPrint = true) {
             </div>
           </div>
           <div style="text-align:left">
-            <div style="font-size:21px;font-weight:700;color:#a46b39">הזמנת חומרים ללקוח</div>
-            <div><b>מס׳ הזמנה:</b> ${esc(r.orderNum || '')}</div>
-            <div><b>תאריך הזמנה:</b> ${esc(r.date)}</div>
+            <div style="font-size:21px;font-weight:700;color:#a46b39">הזמנה</div>
+            <div><b>מס׳ הזמנה:</b> ${esc(r.orderNum)}</div>
+            <div><b>תאריך:</b> ${esc(r.date)}</div>
           </div>
         </div>
 
         <div style="background:#f8f6f0;border:1px solid #ddd;border-radius:6px;padding:12px;margin-bottom:14px">
-          <div><b>לקוח:</b> ${esc(c?.name || '')} ${c?.phone ? '(' + esc(c.phone) + ')' : ''}</div>
-          <div style="margin-top:4px"><b>קטגוריה:</b> ${esc(r.cat)}</div>
+          <div><b>לקוח:</b> ${esc(c?.name || '')} • <b>מס׳ לקוח:</b> ${esc(c?.custNum || '')} ${c?.phone ? '• ' + esc(c.phone) : ''}</div>
         </div>
 
         <table class="a4-tbl">
-          <thead><tr><th>תאריך</th><th>קטגוריה</th><th>פירוט חומרים</th><th>סכום הזמנה</th></tr></thead>
+          <thead><tr><th>מס׳ הזמנה</th><th>תאריך</th><th>פירוט</th><th>סכום</th></tr></thead>
           <tbody>
             <tr>
+              <td>#${esc(r.orderNum)}</td>
               <td>${esc(r.date)}</td>
-              <td>${esc(r.cat)}</td>
               <td>${esc(r.desc)}</td>
               <td><b>${money(r.amount)}</b></td>
             </tr>
@@ -762,9 +785,11 @@ window.openOrderDoc = function(ordId, autoPrint = true) {
 
         <div style="display:flex;justify-content:flex-end">
           <div style="min-width:270px;border:1px solid #ccc;border-radius:6px;padding:12px;background:rgba(255,255,255,.94)">
-            <div>סה״כ שולם מהלקוח: <b style="color:#1b7340">${money(st.paidAmount)}</b></div>
-            <div style="margin-top:4px">סה״כ הזמנות חומרים: <b>${money(st.ordersTotal)}</b></div>
-            <div style="margin-top:6px">יתרה מהתשלום (אחרי קיזוז): <b style="color:${st.netFromPaid >= 0 ? '#1b7340' : '#c62828'}">${money(st.netFromPaid)}</b></div>
+            <div>סה״כ עסקאות: <b>${money(st.dealsTotal)}</b></div>
+            <div>סה״כ הזמנות: <b>${money(st.ordersTotal)}</b></div>
+            <div>עסקה אחרי הזמנות: <b>${money(st.dealAfterOrders)}</b></div>
+            <div style="color:#1b7340;margin-top:4px">שולם: <b>${money(st.paidAmount)}</b></div>
+            <div style="color:${st.debtLeft > 0 ? '#c62828' : '#1b7340'};margin-top:4px"><b>חוב שנשאר: ${money(st.debtLeft)}</b></div>
           </div>
         </div>
       </div>
@@ -805,7 +830,7 @@ window.openPaymentReceipt = function(payId, autoPrint = true) {
         </div>
 
         <div style="background:#f8f6f0;border:1px solid #ddd;border-radius:6px;padding:12px;margin-bottom:14px">
-          <div><b>התקבל מאת:</b> ${esc(c?.name || 'לקוח')} ${c?.phone ? '(' + esc(c.phone) + ')' : ''}</div>
+          <div><b>התקבל מאת:</b> ${esc(c?.name || 'לקוח')} • <b>מס׳ לקוח:</b> ${esc(c?.custNum || '')} ${c?.phone ? '(' + esc(c.phone) + ')' : ''}</div>
           ${q ? `<div style="margin-top:4px"><b>עבור עסקה / פרויקט:</b> ${esc(q.title)} (#${esc(q.num)})</div>` : ''}
           ${p.method ? `<div style="margin-top:4px"><b>אופן תשלום / הערה:</b> ${esc(p.method)}</div>` : ''}
         </div>
@@ -864,7 +889,7 @@ window.openPrintDoc = function(qId) {
         </div>
 
         <div style="background:#f8f6f0;border:1px solid #ddd;border-radius:6px;padding:10px;margin-bottom:14px">
-          <b>לקוח:</b> ${esc(c?.name || '')} ${c?.phone ? '(' + esc(c.phone) + ')' : ''} • <b>פרויקט:</b> ${esc(q.title)} • <b>ביצוע עבודה:</b> ${q.goToWork ? 'כן — לביצוע' : 'לא'}
+          <b>לקוח:</b> ${esc(c?.name || '')} (מס׳ ${esc(c?.custNum || '')}) ${c?.phone ? '(' + esc(c.phone) + ')' : ''} • <b>פרויקט:</b> ${esc(q.title)} • <b>ביצוע עבודה:</b> ${q.goToWork ? 'כן — לביצוע' : 'לא'}
         </div>
 
         <table class="a4-tbl">
@@ -877,8 +902,8 @@ window.openPrintDoc = function(qId) {
         <div style="display:flex;justify-content:flex-end">
           <div style="min-width:270px;border:1px solid #ccc;border-radius:6px;padding:10px;background:rgba(255,255,255,.94)">
             <div>סה״כ עסקה: <b>${money(t.total)}</b></div>
-            <div>הזמנות חומרים: <b>${money(st.ordersTotal)}</b></div>
-            <div>יתרה אחרי הזמנות: <b>${money(st.dealAfterOrders)}</b></div>
+            <div>הזמנות: <b>${money(st.ordersTotal)}</b></div>
+            <div>עסקה אחרי הזמנות: <b>${money(st.dealAfterOrders)}</b></div>
             <div style="color:#1b7340;margin-top:4px">שולם בפועל: <b>${money(st.paidAmount)}</b></div>
             <div style="color:${st.debtLeft > 0 ? '#c62828' : '#1b7340'};margin-top:4px"><b>חוב שנשאר: ${money(st.debtLeft)}</b></div>
           </div>
@@ -896,25 +921,12 @@ window.openPrintDoc = function(qId) {
   setTimeout(() => { window.print(); }, 120);
 };
 
-function renderSharedDocView(docId) {
-  const p = db.payments.find(x => x.id === docId);
-  if (p) {
-    window.openPaymentReceipt(p.id, false);
-    return;
-  }
-  const r = db.expenses.find(x => x.id === docId);
-  if (r) {
-    window.openOrderDoc(r.id, false);
-    return;
-  }
-  $('view').innerHTML = `<div class="card">המסמך המבוקש לא נמצא.</div>`;
-}
-
 function renderNav() {
   $('sideBizName').textContent = db.biz.name || 'Wood Art Karem';
   const items = [
     ['dashboard', 'חדר בקרה', ''],
     ['customers', 'כרטסות לקוחות', db.customers.length],
+    ['orders', 'הזמנות', db.orders.length],
     ['quotes', 'הצעות ועסקאות', db.quotes.length],
     ['settings', 'מחירון ופרטי עסק', '']
   ];
@@ -926,12 +938,24 @@ function renderNav() {
   `).join('');
 }
 
+function getFilteredOrders() {
+  return db.orders
+    .map(r => {
+      const c = db.customers.find(x => x.id === r.custId);
+      return { ...r, custName: c?.name || '', custNum: String(c?.custNum || '') };
+    })
+    .filter(r => {
+      if (orderFilters.date.trim() && !String(r.date || '').includes(orderFilters.date.trim())) return false;
+      if (orderFilters.month && (r.monthKey || parseMonthKey(r.date)) !== orderFilters.month) return false;
+      if (orderFilters.custName.trim() && !r.custName.includes(orderFilters.custName.trim())) return false;
+      if (orderFilters.custNum.trim() && !r.custNum.includes(orderFilters.custNum.trim())) return false;
+      return true;
+    })
+    .sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+}
+
 function render() {
   renderNav();
-
-  if (sharedDocId) {
-    renderSharedDocView(sharedDocId);
-  }
 
   const shell = $('appShell');
   if (clientSignModeId) {
@@ -948,8 +972,9 @@ function render() {
   const allNetFromPaid = summaries.reduce((s, x) => s + x.netFromPaid, 0);
 
   const titles = {
-    dashboard: ['חדר בקרה', 'סיכום הכנסות, הזמנות חומרים, חובות ויתרות מלקוחות'],
-    customers: ['כרטסות לקוחות', 'ניהול כרטסת לקוח, תשלומים וקבלות, ולשונית הזמנות חומרים לפי תאריך'],
+    dashboard: ['חדר בקרה', 'סיכום כרטסות לקוחות, הכנסות, הזמנות וחובות'],
+    customers: ['כרטסות לקוחות', 'ניהול כרטסת לקוח, תשלומים, חובות והזמנות שמקושרות ללשונית הזמנות'],
+    orders: ['הזמנות', 'כל ההזמנות שאתה מבצע, סינון לפי תאריך/חודש/שם/מספר לקוח וקיזוז אוטומטי מהעסקה'],
     quotes: ['הצעות ועסקאות', 'יצירת עסקה/הצעה, בחירה אם הולך לביצוע, הדפסה ו-WhatsApp'],
     settings: ['מחירון ופרטי עסק', 'פרטי העסק ומחירון קבוע']
   };
@@ -962,9 +987,9 @@ function render() {
     html = `
       <div class="kpi-grid">
         <div class="kpi"><small>סה״כ שולם (הכנסות)</small><b class="paid-green">${money(allPaid)}</b></div>
-        <div class="kpi"><small>סה״כ הזמנות חומרים</small><b>${money(allOrders)}</b></div>
+        <div class="kpi"><small>סה״כ הזמנות (יורד מעסקאות)</small><b>${money(allOrders)}</b></div>
         <div class="kpi"><small>סה״כ חוב שנשאר</small><b class="${allDebts > 0 ? 'debt-red' : 'paid-green'}">${money(allDebts)}</b></div>
-        <div class="kpi"><small>יתרה מהתשלומים (אחרי קיזוז הזמנות)</small><b class="${allNetFromPaid >= 0 ? 'paid-green' : 'debt-red'}">${money(allNetFromPaid)}</b></div>
+        <div class="kpi"><small>יתרה מהתשלומים (אחרי הזמנות)</small><b class="${allNetFromPaid >= 0 ? 'paid-green' : 'debt-red'}">${money(allNetFromPaid)}</b></div>
       </div>
 
       <div class="card">
@@ -974,12 +999,11 @@ function render() {
           return `
             <div class="list-row">
               <div>
-                <b>${esc(c.name)}</b>
+                <b>${esc(c.name)}</b> <small>(מס׳ לקוח ${esc(c.custNum || '')})</small>
                 <small style="display:block">
                   עסקה אחרי הזמנות: <b>${money(st.dealAfterOrders)}</b> |
                   שולם: <b class="paid-green">${money(st.paidAmount)}</b> |
-                  חוב שנשאר: <b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b> |
-                  יתרה מהתשלום: <b class="${st.netFromPaid >= 0 ? 'paid-green' : 'debt-red'}">${money(st.netFromPaid)}</b>
+                  חוב שנשאר: <b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b>
                 </small>
               </div>
               <button data-opencusttab="${esc(c.id)}">פתח כרטסת ←</button>
@@ -996,6 +1020,7 @@ function render() {
       <div class="card">
         <h2>הוספת לקוח חדש</h2>
         <div class="row">
+          <input id="cNum" class="num" placeholder="מס׳ לקוח" value="${esc(String(101 + db.customers.length))}">
           <input id="cName" class="grow" placeholder="שם הלקוח">
           <input id="cPhone" class="grow" placeholder="טלפון נייד (ל-WhatsApp)">
           <input id="cCity" class="grow" placeholder="עיר / יישוב">
@@ -1007,24 +1032,25 @@ function render() {
         <h2>בחירת כרטסת לקוח</h2>
         <div class="row">
           ${db.customers.map(c => `
-            <button class="${activeCust?.id === c.id ? 'main' : ''}" data-selectcust="${esc(c.id)}">${esc(c.name)}</button>
+            <button class="${activeCust?.id === c.id ? 'main' : ''}" data-selectcust="${esc(c.id)}">${esc(c.name)} (#${esc(c.custNum || '')})</button>
           `).join('')}
         </div>
 
         ${activeCust ? (() => {
           const st = getCustomerSummary(activeCust.id);
           const defaultDealId = st.deals[0]?.id || '';
-          const custWaText = `שלום ${activeCust.name},\nסיכום כרטסת מ-${db.biz.name}:\nסה״כ עסקאות: ${money(st.dealsTotal)}\nהזמנות חומרים: ${money(st.ordersTotal)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}\nיתרה מהתשלום (אחרי קיזוז הזמנות): ${money(st.netFromPaid)}`;
+          const custWaText = `שלום ${activeCust.name},\nסיכום כרטסת מ-${db.biz.name}:\nסה״כ עסקאות: ${money(st.dealsTotal)}\nהזמנות: ${money(st.ordersTotal)}\nעסקה אחרי הזמנות: ${money(st.dealAfterOrders)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
           const sortedOrders = [...st.custOrders].sort((a, b) => (b.id || '').localeCompare(a.id || ''));
 
           return `
             <div class="cust-box">
               <div class="row" style="justify-content:space-between">
                 <div>
-                  <h2 style="margin:0">כרטסת: ${esc(activeCust.name)}</h2>
+                  <h2 style="margin:0">כרטסת: ${esc(activeCust.name)} <small>(מס׳ לקוח: ${esc(activeCust.custNum || '')})</small></h2>
                   <small dir="ltr">${esc(activeCust.phone || '')}</small> ${activeCust.city ? '• <small>' + esc(activeCust.city) + '</small>' : ''}
                 </div>
                 <div class="row" style="margin:0">
+                  <button class="wood" data-jumpneworder4cust="${esc(activeCust.id)}">+ הזמנה חדשה</button>
                   <button class="main" data-newquote4cust="${esc(activeCust.id)}">+ עסקה / הצעה</button>
                   <a class="btn wa" href="${getWaUrlForCustomer(activeCust.id, custWaText)}" target="_blank" rel="noopener">WhatsApp</a>
                   <button class="danger" data-delcust="${esc(activeCust.id)}">מחק</button>
@@ -1033,120 +1059,155 @@ function render() {
 
               <div class="summary-strip">
                 <div class="s-cell"><small>סה״כ עסקאות</small><b>${money(st.dealsTotal)}</b></div>
-                <div class="s-cell"><small>הזמנות חומרים (מתקזז)</small><b>${money(st.ordersTotal)}</b></div>
+                <div class="s-cell"><small>הזמנות (יורד מהעסקה)</small><b>${money(st.ordersTotal)}</b></div>
                 <div class="s-cell"><small>עסקה אחרי הזמנות</small><b>${money(st.dealAfterOrders)}</b></div>
                 <div class="s-cell"><small>שולם לי</small><b class="paid-green">${money(st.paidAmount)}</b></div>
                 <div class="s-cell"><small>חוב שנשאר</small><b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b></div>
                 <div class="s-cell"><small>יתרה מהתשלום ששילם</small><b class="${st.netFromPaid >= 0 ? 'paid-green' : 'debt-red'}">${money(st.netFromPaid)}</b></div>
               </div>
 
-              <div class="tab-bar">
-                <button class="subtab-btn ${custSubTab === 'overview' ? 'on' : ''}" data-custsubtab="overview">כרטסת, תשלומים ועסקאות</button>
-                <button class="subtab-btn ${custSubTab === 'orders' ? 'on' : ''}" data-custsubtab="orders">הזמנות חומרים ללקוח (${sortedOrders.length})</button>
+              <div class="sub-panel">
+                <b>הוספת תשלום והפקת קבלה עם תאריך:</b>
+                <div class="row" style="margin-top:8px;margin-bottom:0">
+                  <select id="payQuoteSel" class="grow">
+                    ${st.deals.map(q => `<option value="${esc(q.id)}" ${q.id === defaultDealId ? 'selected' : ''}>#${esc(q.num)} ${esc(q.title)} (${money(calcQuote(q).total)})</option>`).join('')}
+                    <option value="">תשלום כללי לכרטסת</option>
+                  </select>
+                  <input id="payAmtInp" class="num" type="number" min="0" step="any" placeholder="סכום תשלום ₪" value="${st.debtLeft > 0 ? st.debtLeft : ''}">
+                  <input id="payDateInp" class="num" value="${todayStr()}" placeholder="תאריך">
+                  <input id="payMethodInp" class="num" placeholder="אופן תשלום" value="מזומן / העברה">
+                  <button class="main" data-addpay="${esc(activeCust.id)}">+ הוסף תשלום</button>
+                </div>
+
+                ${st.custPayments.map(p => {
+                  const q = db.quotes.find(x => x.id === p.quoteId);
+                  return `
+                    <div class="list-row">
+                      <div>
+                        <span class="badge ok">קבלה #${esc(p.receiptNum)}</span>
+                        <b class="paid-green">${money(p.amount)}</b>
+                        <small>• תאריך: <b>${esc(p.date)}</b> ${q ? '• עסקה #' + esc(q.num) + ' (' + esc(q.title) + ')' : ''} ${p.method ? '• ' + esc(p.method) : ''}</small>
+                      </div>
+                      <div class="row" style="margin:0">
+                        <button onclick="openPaymentReceipt('${esc(p.id)}')">הדפסת קבלה</button>
+                        <button onclick="sharePaymentWithLogo('${esc(p.id)}')">שיתוף עם לוגו</button>
+                        <a class="btn wa" href="${getWaUrlForPayment(p.id)}" target="_blank" rel="noopener">WhatsApp</a>
+                        <button class="danger" data-delpay="${esc(p.id)}">✕</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('') || '<div style="margin-top:6px"><small>עדיין לא נרשמו תשלומים לכרטסת.</small></div>'}
               </div>
 
-              ${custSubTab === 'overview' ? `
-                <div class="sub-panel">
-                  <b>הוספת תשלום והפקת קבלה עם תאריך:</b>
-                  <div class="row" style="margin-top:8px;margin-bottom:0">
-                    <select id="payQuoteSel" class="grow">
-                      ${st.deals.map(q => `<option value="${esc(q.id)}" ${q.id === defaultDealId ? 'selected' : ''}>#${esc(q.num)} ${esc(q.title)} (${money(calcQuote(q).total)})</option>`).join('')}
-                      <option value="">תשלום כללי לכרטסת</option>
-                    </select>
-                    <input id="payAmtInp" class="num" type="number" min="0" step="any" placeholder="סכום תשלום ₪" value="${st.debtLeft > 0 ? st.debtLeft : ''}">
-                    <input id="payDateInp" class="num" value="${todayStr()}" placeholder="תאריך">
-                    <input id="payMethodInp" class="num" placeholder="אופן תשלום" value="מזומן / העברה">
-                    <button class="main" data-addpay="${esc(activeCust.id)}">+ הוסף תשלום</button>
-                  </div>
-
-                  ${st.custPayments.map(p => {
-                    const q = db.quotes.find(x => x.id === p.quoteId);
-                    return `
-                      <div class="list-row">
-                        <div>
-                          <span class="badge ok">קבלה #${esc(p.receiptNum)}</span>
-                          <b class="paid-green">${money(p.amount)}</b>
-                          <small>• תאריך: <b>${esc(p.date)}</b> ${q ? '• עסקה #' + esc(q.num) + ' (' + esc(q.title) + ')' : ''} ${p.method ? '• ' + esc(p.method) : ''}</small>
-                        </div>
-                        <div class="row" style="margin:0">
-                          <button onclick="openPaymentReceipt('${esc(p.id)}')">הדפסת קבלה</button>
-                          <button onclick="sharePaymentWithLogo('${esc(p.id)}')">שיתוף עם לוגו</button>
-                          <a class="btn wa" href="${getWaUrlForPayment(p.id)}" target="_blank" rel="noopener">WhatsApp</a>
-                          <button class="danger" data-delpay="${esc(p.id)}">✕</button>
-                        </div>
+              <div class="sub-panel">
+                <b>עסקאות והצעות של ${esc(activeCust.name)}:</b>
+                ${st.deals.map(q => {
+                  const tot = calcQuote(q).total;
+                  const dealAfterOrd = Math.max(0, tot - st.ordersTotal);
+                  const dealPaid = st.deals.length === 1 ? st.paidAmount : getQuotePaid(q.id);
+                  const dealDebt = Math.max(0, dealAfterOrd - dealPaid);
+                  const signUrl = (!q.locked && !q.sig && q.signToken)
+                    ? `${location.origin}${location.pathname}?sign=${encodeURIComponent(q.id)}&t=${encodeURIComponent(q.signToken)}`
+                    : '';
+                  return `
+                    <div class="list-row">
+                      <div>
+                        <b>#${esc(q.num)} — ${esc(q.title)}</b>
+                        <span class="badge ${q.goToWork ? 'ok' : 'wait'}">${q.goToWork ? 'הולך לביצוע עבודה' : 'לא הולך לביצוע'}</span>
+                        <small style="display:block">
+                          עסקה: <b>${money(tot)}</b> |
+                          אחרי הזמנות: <b>${money(dealAfterOrd)}</b> |
+                          שולם: <b class="paid-green">${money(dealPaid)}</b> |
+                          חוב: <b class="${dealDebt > 0 ? 'debt-red' : 'paid-green'}">${money(dealDebt)}</b>
+                        </small>
+                        ${q.locked ? `<span class="badge ok">✔ חתום (${esc(q.signedAt)})</span>` : (signUrl ? `<small style="display:block;color:var(--mute)">קישור חתימה: <a href="${esc(signUrl)}" target="_blank" rel="noopener">${esc(signUrl)}</a></small>` : '')}
                       </div>
-                    `;
-                  }).join('') || '<div style="margin-top:6px"><small>עדיין לא נרשמו תשלומים לכרטסת.</small></div>'}
-                </div>
-
-                <div class="sub-panel">
-                  <b>עסקאות והצעות של ${esc(activeCust.name)}:</b>
-                  ${st.deals.map(q => {
-                    const tot = calcQuote(q).total;
-                    const dealAfterOrd = Math.max(0, tot - st.ordersTotal);
-                    const dealPaid = st.deals.length === 1 ? st.paidAmount : getQuotePaid(q.id);
-                    const dealDebt = Math.max(0, tot - dealPaid);
-                    const signUrl = (!q.locked && !q.sig && q.signToken)
-                      ? `${location.origin}${location.pathname}?sign=${encodeURIComponent(q.id)}&t=${encodeURIComponent(q.signToken)}`
-                      : '';
-                    return `
-                      <div class="list-row">
-                        <div>
-                          <b>#${esc(q.num)} — ${esc(q.title)}</b>
-                          <span class="badge ${q.goToWork ? 'ok' : 'wait'}">${q.goToWork ? 'הולך לביצוע עבודה' : 'לא הולך לביצוע'}</span>
-                          <small style="display:block">
-                            עסקה: <b>${money(tot)}</b> |
-                            אחרי הזמנות: <b>${money(dealAfterOrd)}</b> |
-                            שולם: <b class="paid-green">${money(dealPaid)}</b> |
-                            חוב: <b class="${dealDebt > 0 ? 'debt-red' : 'paid-green'}">${money(dealDebt)}</b>
-                          </small>
-                          ${q.locked ? `<span class="badge ok">✔ חתום (${esc(q.signedAt)})</span>` : (signUrl ? `<small style="display:block;color:var(--mute)">קישור חתימה: <a href="${esc(signUrl)}" target="_blank" rel="noopener">${esc(signUrl)}</a></small>` : '')}
-                        </div>
-                        <div class="row" style="margin:0">
-                          <button data-togglework="${esc(q.id)}">${q.goToWork ? 'סמן: לא לביצוע' : 'סמן: לביצוע'}</button>
-                          <button data-editquote="${esc(q.id)}">ערוך עסקה</button>
-                          <button onclick="openPrintDoc('${esc(q.id)}')">הדפסה / קבלה</button>
-                          <a class="btn wa" href="${getWaUrlForQuote(q)}" target="_blank" rel="noopener">WhatsApp</a>
-                          <button class="danger" data-delquote="${esc(q.id)}">מחק</button>
-                        </div>
+                      <div class="row" style="margin:0">
+                        <button data-togglework="${esc(q.id)}">${q.goToWork ? 'סמן: לא לביצוע' : 'סמן: לביצוע'}</button>
+                        <button data-editquote="${esc(q.id)}">ערוך עסקה</button>
+                        <button onclick="openPrintDoc('${esc(q.id)}')">הדפסה / קבלה</button>
+                        <a class="btn wa" href="${getWaUrlForQuote(q)}" target="_blank" rel="noopener">WhatsApp</a>
+                        <button class="danger" data-delquote="${esc(q.id)}">מחק</button>
                       </div>
-                    `;
-                  }).join('') || '<div style="margin-top:6px"><small>אין עסקאות רשומות ללקוח זה.</small></div>'}
-                </div>
-              ` : `
-                <div class="sub-panel">
-                  <b>הזמנת חומרים חדשה ל-${esc(activeCust.name)} (מתקזז מההכנסות שגבית מהלקוח):</b>
-                  <div class="row" style="margin-top:8px">
-                    <input id="ceDate" class="num" value="${todayStr()}" placeholder="תאריך">
-                    <input id="ceCat" class="num" value="חומרים ופרזול" placeholder="סוג">
-                    <input id="ceDesc" class="grow" placeholder="פירוט חומרים להזמנה (פלטות, מסילות, אפוקסי...)">
-                    <input id="ceAmt" class="num" type="number" min="0" step="any" placeholder="סכום הזמנה ₪">
-                    <button class="wood" data-addcustexp="${esc(activeCust.id)}">+ בצע הזמנה</button>
-                  </div>
+                    </div>
+                  `;
+                }).join('') || '<div style="margin-top:6px"><small>אין עסקאות רשומות ללקוח זה.</small></div>'}
+              </div>
 
-                  <div style="margin-top:14px">
-                    <b>היסטוריית הזמנות של ${esc(activeCust.name)} (לפי תאריך):</b>
-                    ${sortedOrders.map(r => `
-                      <div class="list-row">
-                        <div>
-                          <span class="badge wait">תאריך: ${esc(r.date)}</span>
-                          <b>#${esc(r.orderNum || '')} • ${esc(r.desc)}</b>
-                          <small style="display:block;margin-top:2px">קטגוריה: ${esc(r.cat)} | סכום מקוזז מהכנסות: <b>${money(r.amount)}</b></small>
-                        </div>
-                        <div class="row" style="margin:0">
-                          <button onclick="openOrderDoc('${esc(r.id)}')">הדפסה</button>
-                          <button onclick="shareOrderWithLogo('${esc(r.id)}')">שיתוף עם לוגו</button>
-                          <a class="btn wa" href="${getWaUrlForOrder(r.id)}" target="_blank" rel="noopener">שליחה WhatsApp</a>
-                          <button class="danger" data-delexp="${esc(r.id)}">✕</button>
-                        </div>
-                      </div>
-                    `).join('') || '<div style="margin-top:6px"><small>אין הזמנות חומרים רשומות ללקוח זה.</small></div>'}
+              <div class="sub-panel">
+                <b>הזמנות של ${esc(activeCust.name)} (לחץ על הזמנה למעבר ללשונית הזמנות):</b>
+                ${sortedOrders.map(r => `
+                  <div class="list-row jump-row" data-jumporder="${esc(r.id)}" data-jumpcust="${esc(activeCust.id)}">
+                    <div>
+                      <span class="badge wait">הזמנה #${esc(r.orderNum)}</span>
+                      <b>${esc(r.desc)}</b>
+                      <small>• תאריך: <b>${esc(r.date)}</b></small>
+                    </div>
+                    <div class="row" style="margin:0">
+                      <b>${money(r.amount)}</b>
+                      <button data-jumporder="${esc(r.id)}" data-jumpcust="${esc(activeCust.id)}">פתח בהזמנות ←</button>
+                    </div>
                   </div>
-                </div>
-              `}
+                `).join('') || '<div style="margin-top:6px"><small>אין הזמנות רשומות ללקוח זה.</small></div>'}
+              </div>
             </div>
           `;
         })() : '<small>אין לקוחות להצגה.</small>'}
+      </div>
+    `;
+  } else if (activeTab === 'orders') {
+    const filtered = getFilteredOrders();
+    const filteredSum = filtered.reduce((s, r) => s + Number(r.amount || 0), 0);
+
+    html = `
+      <div class="card">
+        <h2>הזמנה חדשה (יורד מהעסקה של הלקוח בכרטסת שלו)</h2>
+        <div class="row">
+          <select id="ordCustSel" class="grow">
+            ${db.customers.map(c => `<option value="${esc(c.id)}" ${c.id === selectedCustId ? 'selected' : ''}>${esc(c.name)} (מס׳ לקוח ${esc(c.custNum || '')})</option>`).join('')}
+          </select>
+          <input id="ordDateInp" class="num" value="${todayStr()}" placeholder="תאריך">
+          <input id="ordDescInp" class="grow" placeholder="פירוט ההזמנה">
+          <input id="ordAmtInp" class="num" type="number" min="0" step="any" placeholder="סכום הזמנה ₪">
+          <button class="main" data-act="addOrder">+ הוסף הזמנה</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0">סינון הזמנות (${filtered.length} תוצאות • סה״כ ${money(filteredSum)})</h2>
+          <button data-act="clearOrderFilters">נקה סינון</button>
+        </div>
+        <div class="row">
+          <input id="fOrdDate" class="num" placeholder="סינון תאריך" value="${esc(orderFilters.date)}">
+          <input id="fOrdMonth" class="num" type="month" placeholder="חודש" value="${esc(orderFilters.month)}">
+          <input id="fOrdCustName" class="grow" placeholder="סינון שם לקוח" value="${esc(orderFilters.custName)}">
+          <input id="fOrdCustNum" class="num" placeholder="מספר לקוח" value="${esc(orderFilters.custNum)}">
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>כל ההזמנות</h2>
+        ${filtered.map(r => {
+          const isHi = orderFilters.highlightId && orderFilters.highlightId === r.id;
+          return `
+            <div class="list-row ${isHi ? 'highlighted' : ''}">
+              <div>
+                <span class="badge wait">הזמנה #${esc(r.orderNum)}</span>
+                <b>${esc(r.custName)}</b> <small>(מס׳ לקוח: <b>${esc(r.custNum)}</b>)</small>
+                <small style="display:block;margin-top:2px">
+                  תאריך: <b>${esc(r.date)}</b> • פירוט: <b>${esc(r.desc)}</b> • סכום: <b>${money(r.amount)}</b>
+                </small>
+              </div>
+              <div class="row" style="margin:0">
+                <button onclick="openOrderDoc('${esc(r.id)}')">הדפסה</button>
+                <button onclick="shareOrderWithLogo('${esc(r.id)}')">שיתוף עם לוגו</button>
+                <a class="btn wa" href="${getWaUrlForOrder(r.id)}" target="_blank" rel="noopener">שליחה WhatsApp</a>
+                <button class="danger" data-delorder="${esc(r.id)}">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('') || '<small>אין הזמנות התואמות לסינון.</small>'}
       </div>
     `;
   } else if (activeTab === 'quotes') {
@@ -1334,6 +1395,11 @@ function renderClientSignScreen(qId, tok) {
 
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
+  if (t.id === 'fOrdDate') { orderFilters.date = t.value; render(); return; }
+  if (t.id === 'fOrdMonth') { orderFilters.month = t.value; render(); return; }
+  if (t.id === 'fOrdCustName') { orderFilters.custName = t.value; render(); return; }
+  if (t.id === 'fOrdCustNum') { orderFilters.custNum = t.value; render(); return; }
+
   if (draftQuote) {
     if (t.id === 'qCust') draftQuote.custId = t.value;
     else if (t.id === 'qTitle') draftQuote.title = t.value;
@@ -1352,6 +1418,7 @@ document.addEventListener('input', e => {
 
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
+  if (t.id === 'fOrdMonth') { orderFilters.month = t.value; render(); return; }
   if (!draftQuote) return;
   if (t.id === 'qGoToWork') draftQuote.goToWork = (t.value === 'yes');
   else if (d.qitem !== undefined && d.f === 'preset') {
@@ -1364,13 +1431,42 @@ document.addEventListener('change', e => {
 });
 
 document.addEventListener('click', e => {
+  const jumpEl = e.target.closest('[data-jumporder]');
+  if (jumpEl) {
+    const ordId = jumpEl.dataset.jumporder;
+    const c = db.customers.find(x => x.id === jumpEl.dataset.jumpcust);
+    orderFilters = {
+      date: '',
+      month: '',
+      custName: c?.name || '',
+      custNum: String(c?.custNum || ''),
+      highlightId: ordId
+    };
+    activeTab = 'orders';
+    render();
+    return;
+  }
+
   const btn = e.target.closest('button'); if (!btn) return;
   const d = btn.dataset;
 
-  if (d.nav) { clientSignModeId = ''; sharedDocId = ''; activeTab = d.nav; render(); }
-  else if (d.opencusttab) { selectedCustId = d.opencusttab; custSubTab = 'overview'; activeTab = 'customers'; render(); }
+  if (d.nav) {
+    clientSignModeId = '';
+    if (d.nav === 'orders') orderFilters.highlightId = '';
+    activeTab = d.nav;
+    render();
+  }
+  else if (d.opencusttab) { selectedCustId = d.opencusttab; activeTab = 'customers'; render(); }
   else if (d.selectcust) { selectedCustId = d.selectcust; render(); }
-  else if (d.custsubtab) { custSubTab = d.custsubtab; render(); }
+  else if (d.jumpneworder4cust) {
+    selectedCustId = d.jumpneworder4cust;
+    const c = db.customers.find(x => x.id === selectedCustId);
+    orderFilters = { date: '', month: '', custName: '', custNum: '', highlightId: '' };
+    activeTab = 'orders';
+    render();
+    if ($('ordCustSel')) $('ordCustSel').value = selectedCustId;
+    if (c) toast(`בוחר לקוח: ${c.name}`);
+  }
   else if (d.newquote4cust) {
     selectedCustId = d.newquote4cust;
     draftQuote = {
@@ -1437,27 +1533,49 @@ document.addEventListener('click', e => {
     db.payments = db.payments.filter(p => p.id !== d.delpay);
     saveState(); toast('התשלום נמחק'); render();
   }
-  else if (d.addcustexp) {
-    const cid = d.addcustexp;
-    const cat = $('ceCat')?.value.trim() || 'חומרים ופרזול';
-    const desc = $('ceDesc')?.value.trim();
-    const amount = Number($('ceAmt')?.value || 0);
-    const date = $('ceDate')?.value.trim() || todayStr();
+  else if (d.act === 'addOrder') {
+    const cid = $('ordCustSel')?.value || selectedCustId || db.customers[0]?.id;
+    const desc = $('ordDescInp')?.value.trim();
+    const amount = Number($('ordAmtInp')?.value || 0);
+    const date = $('ordDateInp')?.value.trim() || todayStr();
+    if (!cid) { toast('בחר לקוח'); return; }
     if (!desc || amount <= 0) { toast('מלא פירוט וסכום הזמנה'); return; }
-    const orderNum = String(2000 + db.expenses.length + 1);
-    db.expenses.push({ id: uid('exp'), custId: cid, orderNum, cat, desc, amount, date });
+    const orderNum = String(2001 + db.orders.length);
+    const newOrd = {
+      id: uid('ord'),
+      custId: cid,
+      orderNum,
+      desc,
+      amount,
+      date,
+      monthKey: parseMonthKey(date)
+    };
+    db.orders.push(newOrd);
+    selectedCustId = cid;
+    orderFilters.highlightId = newOrd.id;
     saveState();
-    toast(`הזמנת חומרים #${orderNum} נרשמה וקוזזה מההכנסות`);
+    toast(`הזמנה #${orderNum} נרשמה וקוזזה מהעסקה בכרטסת`);
     render();
   }
-  else if (d.delexp) {
-    db.expenses = db.expenses.filter(r => r.id !== d.delexp);
-    saveState(); render();
+  else if (d.delorder) {
+    db.orders = db.orders.filter(r => r.id !== d.delorder);
+    saveState(); toast('ההזמנה נמחקה'); render();
+  }
+  else if (d.act === 'clearOrderFilters') {
+    orderFilters = { date: '', month: '', custName: '', custNum: '', highlightId: '' };
+    render();
   }
   else if (d.act === 'addCust') {
     const name = $('cName')?.value.trim();
     if (!name) { toast('הזן שם לקוח'); return; }
-    const newC = { id: uid('c'), name, phone: $('cPhone')?.value.trim() || '', city: $('cCity')?.value.trim() || '' };
+    const custNum = $('cNum')?.value.trim() || String(101 + db.customers.length);
+    const newC = {
+      id: uid('c'),
+      custNum,
+      name,
+      phone: $('cPhone')?.value.trim() || '',
+      city: $('cCity')?.value.trim() || ''
+    };
     db.customers.push(newC);
     selectedCustId = newC.id;
     saveState(); toast('הלקוח נשמר ב-Firebase'); render();
