@@ -20,6 +20,7 @@
   --ok:#1b7340;
   --warn:#b06818;
   --bad:#c62828;
+  --owe:#2f4ea2;
   --shadow:0 4px 16px rgba(27,33,30,.06);
   --r:12px;
 }
@@ -161,6 +162,7 @@ button.danger:hover{border-color:var(--bad);background:rgba(198,40,40,.06)}
 
 .debt-red{color:var(--bad)!important;font-weight:700}
 .paid-green{color:var(--ok)!important;font-weight:700}
+.owe-blue{color:var(--owe)!important;font-weight:700}
 
 .badge{
   display:inline-block;
@@ -174,6 +176,7 @@ button.danger:hover{border-color:var(--bad);background:rgba(198,40,40,.06)}
 .badge.ok{color:var(--ok);border-color:var(--ok);background:rgba(27,115,64,.08)}
 .badge.wait{color:var(--warn);border-color:var(--warn);background:rgba(176,104,24,.08)}
 .badge.bad{color:var(--bad);border-color:var(--bad);background:rgba(198,40,40,.10)}
+.badge.owe{color:var(--owe);border-color:var(--owe);background:rgba(47,78,162,.10)}
 
 .cust-box{
   border:1px solid var(--line);
@@ -184,7 +187,7 @@ button.danger:hover{border-color:var(--bad);background:rgba(198,40,40,.06)}
 }
 .summary-strip{
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(135px,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
   gap:8px;
   margin:10px 0;
 }
@@ -192,10 +195,10 @@ button.danger:hover{border-color:var(--bad);background:rgba(198,40,40,.06)}
   background:#fff;
   border:1px solid var(--line);
   border-radius:8px;
-  padding:8px 10px;
+  padding:9px 11px;
 }
 .s-cell small{color:var(--mute);display:block;font-size:.76rem}
-.s-cell b{font-size:1.05rem}
+.s-cell b{font-size:1.1rem}
 
 .sub-panel{
   background:#fff;
@@ -224,13 +227,6 @@ button.danger:hover{border-color:var(--bad);background:rgba(198,40,40,.06)}
   font-size:.86rem;
   word-break:break-all;
   margin-top:8px;
-}
-.pay-box{
-  background:var(--surface-alt);
-  border:1px solid var(--line);
-  border-radius:10px;
-  padding:12px;
-  margin-top:10px;
 }
 .closed-card{
   max-width:540px;
@@ -373,7 +369,7 @@ canvas{
 <div id="a4-modal" style="display:none"></div>
 
 <script>
-const STORAGE_KEY = 'wak_studio_erp_v4';
+const STORAGE_KEY = 'wak_studio_erp_v5';
 const LOGO_SRC = './logo.jpg';
 const genToken = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 const todayStr = () => new Date().toLocaleDateString('he-IL');
@@ -390,8 +386,8 @@ const defaultData = {
     { code: 'T-EPOXY', name: 'שולחן עץ אלון ואפוקסי בהתאמה אישית', price: 6800 }
   ],
   quotes: [],
-  payments: [], // { id, custId, quoteId, receiptNum, amount, date, method }
-  expenses: []  // { id, custId, cat, desc, amount, date }
+  payments: [],
+  expenses: []
 };
 
 let db = loadState();
@@ -457,16 +453,34 @@ function getQuotePaid(quoteId) {
     .reduce((s, p) => s + Number(p.amount || 0), 0);
 }
 
+// חישוב מרכזי של לקוח:
+// הוצאות יורדות מסכום העסקאות -> יתרת עסקה נטו
+// תשלומים יורדים מיתרת העסקה נטו -> אם חיובי: חוב שנשאר; אם שלילי: אני חייב ללקוח
 function getCustomerSummary(custId) {
   const deals = db.quotes.filter(q => q.custId === custId);
   const dealsTotal = deals.reduce((s, q) => s + calcQuote(q).total, 0);
-  const custPayments = db.payments.filter(p => p.custId === custId);
-  const paidAmount = custPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
-  const debtLeft = Math.max(0, dealsTotal - paidAmount);
   const custExpenses = db.expenses.filter(r => r.custId === custId);
   const expensesTotal = custExpenses.reduce((s, r) => s + Number(r.amount || 0), 0);
-  const netFromPaid = paidAmount - expensesTotal;
-  return { deals, dealsTotal, custPayments, paidAmount, debtLeft, custExpenses, expensesTotal, netFromPaid };
+  const netAfterExpenses = dealsTotal - expensesTotal;
+
+  const custPayments = db.payments.filter(p => p.custId === custId);
+  const paidAmount = custPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
+
+  const balanceDiff = netAfterExpenses - paidAmount;
+  const debtLeft = Math.max(0, balanceDiff);
+  const iOweCustomer = Math.max(0, -balanceDiff);
+
+  return {
+    deals,
+    dealsTotal,
+    custExpenses,
+    expensesTotal,
+    netAfterExpenses,
+    custPayments,
+    paidAmount,
+    debtLeft,
+    iOweCustomer
+  };
 }
 
 function getWaUrlForCustomer(custId, text) {
@@ -482,19 +496,18 @@ function getWaUrlForPayment(payId) {
   const c = db.customers.find(x => x.id === p.custId);
   const q = db.quotes.find(x => x.id === p.quoteId);
   const st = getCustomerSummary(p.custId);
-  const text = `שלום ${c ? c.name : 'לקוח'},\nקבלה מס׳ ${p.receiptNum} מ-${db.biz.name}\nתאריך: ${p.date}\nסכום ששולם: ${money(p.amount)}${q ? `\nעבור: ${q.title}` : ''}\nיתרת חוב נותרת: ${money(st.debtLeft)}`;
+  const statusLine = st.iOweCustomer > 0
+    ? `אני חייב לך (יתרת זכות): ${money(st.iOweCustomer)}`
+    : `יתרת חוב נותרת: ${money(st.debtLeft)}`;
+  const text = `שלום ${c ? c.name : 'לקוח'},\nקבלה מס׳ ${p.receiptNum} מ-${db.biz.name}\nתאריך: ${p.date}\nסכום ששולם: ${money(p.amount)}${q ? `\nעבור: ${q.title}` : ''}\n${statusLine}`;
   return getWaUrlForCustomer(p.custId, text);
 }
 
 function getWaUrlForQuote(q) {
   const c = db.customers.find(x => x.id === q.custId);
+  const st = getCustomerSummary(q.custId);
   const t = calcQuote(q);
-  const paid = getQuotePaid(q.id);
-  const debt = Math.max(0, t.total - paid);
-  const signLink = (!q.locked && !q.sig && q.signToken)
-    ? `\nקישור לחתימה חד-פעמית:\n${location.origin}${location.pathname}?sign=${encodeURIComponent(q.id)}&t=${encodeURIComponent(q.signToken)}`
-    : '';
-  const text = `שלום ${c ? c.name : 'לקוח'},\n${db.biz.name} — מסמך #${q.num}\nפרויקט: ${q.title}\nסה״כ: ${money(t.total)}\nשולם: ${money(paid)}\nיתרה לתשלום: ${money(debt)}${signLink}`;
+  const text = `שלום ${c ? c.name : 'לקוח'},\n${db.biz.name} — מסמך #${q.num}\nפרויקט: ${q.title}\nסה״כ עסקה: ${money(t.total)}\nאחרי הוצאות: ${money(st.netAfterExpenses)}\nשולם בפועל: ${money(st.paidAmount)}\n${st.iOweCustomer > 0 ? `אני חייב לך: ${money(st.iOweCustomer)}` : `יתרת חוב: ${money(st.debtLeft)}`}`;
   return getWaUrlForCustomer(q.custId, text);
 }
 
@@ -547,9 +560,12 @@ window.openPaymentReceipt = function(payId) {
         </table>
 
         <div style="display:flex;justify-content:flex-end">
-          <div style="min-width:260px;border:1px solid #ccc;border-radius:6px;padding:12px;background:rgba(255,255,255,.94)">
+          <div style="min-width:270px;border:1px solid #ccc;border-radius:6px;padding:12px;background:rgba(255,255,255,.94)">
             <div>סה״כ שולם בכרטסת: <b style="color:#1b7340">${money(st.paidAmount)}</b></div>
-            <div style="margin-top:6px">יתרת חוב נותרת: <b style="color:${st.debtLeft > 0 ? '#c62828' : '#1b7340'}">${money(st.debtLeft)}</b></div>
+            ${st.iOweCustomer > 0
+              ? `<div style="margin-top:6px;color:#2f4ea2"><b>אני חייב ללקוח: ${money(st.iOweCustomer)}</b></div>`
+              : `<div style="margin-top:6px">יתרת חוב נותרת: <b style="color:${st.debtLeft > 0 ? '#c62828' : '#1b7340'}">${money(st.debtLeft)}</b></div>`
+            }
           </div>
         </div>
       </div>
@@ -562,9 +578,8 @@ window.openPrintDoc = function(qId) {
   const q = (draftQuote && draftQuote.id === qId) ? draftQuote : db.quotes.find(x => x.id === qId);
   if (!q) return;
   const c = db.customers.find(x => x.id === q.custId);
+  const st = getCustomerSummary(q.custId);
   const t = calcQuote(q);
-  const paid = getQuotePaid(q.id);
-  const debt = Math.max(0, t.total - paid);
 
   $('a4-modal').style.display = 'block';
   $('a4-modal').innerHTML = `
@@ -584,7 +599,7 @@ window.openPrintDoc = function(qId) {
             </div>
           </div>
           <div style="text-align:left">
-            <div style="font-size:20px;font-weight:700;color:#1e563f">${paid > 0 ? 'קבלה / אישור עסקה' : 'הצעת מחיר'}</div>
+            <div style="font-size:20px;font-weight:700;color:#1e563f">${st.paidAmount > 0 ? 'קבלה / סיכום חשבון' : 'הצעת מחיר'}</div>
             <div><b>מס׳:</b> ${esc(q.num)} | <b>תאריך:</b> ${esc(q.date)}</div>
           </div>
         </div>
@@ -601,11 +616,15 @@ window.openPrintDoc = function(qId) {
         </table>
 
         <div style="display:flex;justify-content:flex-end">
-          <div style="min-width:250px;border:1px solid #ccc;border-radius:6px;padding:10px;background:rgba(255,255,255,.94)">
-            ${q.vat ? `<div>לפני מע״מ: <b>${money(t.sub)}</b> | מע״מ (${t.rate}%): <b>${money(t.vat)}</b></div>` : ''}
-            <div style="font-size:18px;margin-top:4px">סה״כ: <b>${money(t.total)}</b></div>
-            <div style="color:#1b7340;margin-top:4px">שולם: <b>${money(paid)}</b></div>
-            <div style="color:${debt > 0 ? '#c62828' : '#1b7340'};margin-top:2px">יתרה / חוב: <b>${money(debt)}</b></div>
+          <div style="min-width:270px;border:1px solid #ccc;border-radius:6px;padding:10px;background:rgba(255,255,255,.94)">
+            <div>סה״כ עסקה: <b>${money(t.total)}</b></div>
+            <div>הוצאות ללקוח: <b>${money(st.expensesTotal)}</b></div>
+            <div>יתרה אחרי הוצאות: <b>${money(st.netAfterExpenses)}</b></div>
+            <div style="color:#1b7340;margin-top:4px">שולם בפועל: <b>${money(st.paidAmount)}</b></div>
+            ${st.iOweCustomer > 0
+              ? `<div style="color:#2f4ea2;margin-top:4px"><b>אני חייב ללקוח: ${money(st.iOweCustomer)}</b></div>`
+              : `<div style="color:${st.debtLeft > 0 ? '#c62828' : '#1b7340'};margin-top:4px"><b>חוב שנשאר: ${money(st.debtLeft)}</b></div>`
+            }
           </div>
         </div>
 
@@ -648,14 +667,15 @@ function render() {
   }
   shell.classList.remove('client-only');
 
-  const allPaid = db.payments.reduce((s, p) => s + Number(p.amount || 0), 0);
-  const allExpenses = db.expenses.reduce((s, r) => s + Number(r.amount || 0), 0);
-  const allDebts = db.quotes.reduce((s, q) => s + Math.max(0, calcQuote(q).total - getQuotePaid(q.id)), 0);
-  const netAfterExpenses = allPaid - allExpenses;
+  const summaries = db.customers.map(c => getCustomerSummary(c.id));
+  const allPaid = summaries.reduce((s, x) => s + x.paidAmount, 0);
+  const allExpenses = summaries.reduce((s, x) => s + x.expensesTotal, 0);
+  const allDebts = summaries.reduce((s, x) => s + x.debtLeft, 0);
+  const allIOwe = summaries.reduce((s, x) => s + x.iOweCustomer, 0);
 
   const titles = {
-    dashboard: ['חדר בקרה', 'טוטל הכנסות, הוצאות, חובות ורווח נקי של כל הלקוחות'],
-    customers: ['כרטסות לקוחות', 'כרטסת מסודרת: תשלומים, קבלות עם תאריך, חוב באדום והוצאות'],
+    dashboard: ['חדר בקרה', 'סיכום הכנסות, הוצאות, חובות ויתרות זכות של כל הלקוחות'],
+    customers: ['כרטסות לקוחות', 'הוצאות יורדות מהעסקה • חוב באדום • תשלום עודף מציג "אני חייב ללקוח"'],
     quotes: ['הצעות ועסקאות', 'יצירת עסקה/הצעה, בחירה אם הולך לביצוע, הדפסה ו-WhatsApp'],
     settings: ['מחירון ופרטי עסק', 'פרטי העסק ומחירון קבוע']
   };
@@ -668,9 +688,9 @@ function render() {
     html = `
       <div class="kpi-grid">
         <div class="kpi"><small>סה״כ שולם (הכנסות)</small><b class="paid-green">${money(allPaid)}</b></div>
-        <div class="kpi"><small>סה״כ הוצאות ורכש</small><b class="debt-red">${money(allExpenses)}</b></div>
-        <div class="kpi"><small>סה״כ חובות פתוחים</small><b class="${allDebts > 0 ? 'debt-red' : 'paid-green'}">${money(allDebts)}</b></div>
-        <div class="kpi"><small>נשאר אחרי הוצאות</small><b class="${netAfterExpenses >= 0 ? 'paid-green' : 'debt-red'}">${money(netAfterExpenses)}</b></div>
+        <div class="kpi"><small>סה״כ הוצאות ורכש</small><b>${money(allExpenses)}</b></div>
+        <div class="kpi"><small>סה״כ חובות לקוחות</small><b class="${allDebts > 0 ? 'debt-red' : 'paid-green'}">${money(allDebts)}</b></div>
+        <div class="kpi"><small>סה״כ שאני חייב ללקוחות</small><b class="${allIOwe > 0 ? 'owe-blue' : ''}">${money(allIOwe)}</b></div>
       </div>
 
       <div class="card">
@@ -682,10 +702,12 @@ function render() {
               <div>
                 <b>${esc(c.name)}</b>
                 <small style="display:block">
+                  אחרי הוצאות: <b>${money(st.netAfterExpenses)}</b> |
                   שולם: <b class="paid-green">${money(st.paidAmount)}</b> |
-                  חוב: <b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b> |
-                  הוצאות ללקוח: <b>${money(st.expensesTotal)}</b> |
-                  אחרי הוצאות: <b class="${st.netFromPaid >= 0 ? 'paid-green' : 'debt-red'}">${money(st.netFromPaid)}</b>
+                  ${st.iOweCustomer > 0
+                    ? `אני חייב ללקוח: <b class="owe-blue">${money(st.iOweCustomer)}</b>`
+                    : `חוב: <b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b>`
+                  }
                 </small>
               </div>
               <button data-opencusttab="${esc(c.id)}">פתח כרטסת ←</button>
@@ -719,7 +741,9 @@ function render() {
 
         ${activeCust ? (() => {
           const st = getCustomerSummary(activeCust.id);
-          const custWaText = `שלום ${activeCust.name},\nסיכום כרטסת מ-${db.biz.name}:\nסה״כ עסקאות: ${money(st.dealsTotal)}\nשולם: ${money(st.paidAmount)}\nיתרה / חוב: ${money(st.debtLeft)}`;
+          const defaultDealId = st.deals.length === 1 ? st.deals[0].id : (st.deals[0]?.id || '');
+          const custWaText = `שלום ${activeCust.name},\nסיכום כרטסת מ-${db.biz.name}:\nסה״כ עסקאות: ${money(st.dealsTotal)}\nהוצאות: ${money(st.expensesTotal)}\nיתרה אחרי הוצאות: ${money(st.netAfterExpenses)}\nשולם בפועל: ${money(st.paidAmount)}\n${st.iOweCustomer > 0 ? `אני חייב לך: ${money(st.iOweCustomer)}` : `חוב שנשאר: ${money(st.debtLeft)}`}`;
+
           return `
             <div class="cust-box">
               <div class="row" style="justify-content:space-between">
@@ -736,21 +760,21 @@ function render() {
 
               <div class="summary-strip">
                 <div class="s-cell"><small>סה״כ עסקאות</small><b>${money(st.dealsTotal)}</b></div>
+                <div class="s-cell"><small>הוצאות שירדו מהעסקה</small><b>${money(st.expensesTotal)}</b></div>
+                <div class="s-cell"><small>יתרה אחרי הוצאות</small><b>${money(st.netAfterExpenses)}</b></div>
                 <div class="s-cell"><small>שולם בפועל</small><b class="paid-green">${money(st.paidAmount)}</b></div>
-                <div class="s-cell"><small>חוב שנשאר</small><b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b></div>
-                <div class="s-cell"><small>הוצאות שקנינו עבורו</small><b>${money(st.expensesTotal)}</b></div>
-                <div class="s-cell"><small>נשאר אחרי הוצאות</small><b class="${st.netFromPaid >= 0 ? 'paid-green' : 'debt-red'}">${money(st.netFromPaid)}</b></div>
+                ${st.iOweCustomer > 0
+                  ? `<div class="s-cell" style="border-color:var(--owe)"><small>אני חייב ללקוח</small><b class="owe-blue">${money(st.iOweCustomer)}</b></div>`
+                  : `<div class="s-cell"><small>חוב שנשאר</small><b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b></div>`
+                }
               </div>
 
               <div class="sub-panel">
-                <b>הוספת תשלום בכרטסת (סוגר את החוב אוטומטית ומפיק קבלה):</b>
+                <b>הוספת תשלום והפקת קבלה עם תאריך:</b>
                 <div class="row" style="margin-top:8px;margin-bottom:0">
                   <select id="payQuoteSel" class="grow">
-                    <option value="">עסקה כללית של הלקוח</option>
-                    ${st.deals.map(q => {
-                      const qDebt = Math.max(0, calcQuote(q).total - getQuotePaid(q.id));
-                      return `<option value="${esc(q.id)}">#${esc(q.num)} ${esc(q.title)} (חוב: ${money(qDebt)})</option>`;
-                    }).join('')}
+                    ${st.deals.map(q => `<option value="${esc(q.id)}" ${q.id === defaultDealId ? 'selected' : ''}>#${esc(q.num)} ${esc(q.title)} (${money(calcQuote(q).total)})</option>`).join('')}
+                    <option value="">תשלום כללי לכרטסת</option>
                   </select>
                   <input id="payAmtInp" class="num" type="number" min="0" step="any" placeholder="סכום תשלום ₪" value="${st.debtLeft > 0 ? st.debtLeft : ''}">
                   <input id="payDateInp" class="num" value="${todayStr()}" placeholder="תאריך">
@@ -765,7 +789,7 @@ function render() {
                       <div>
                         <span class="badge ok">קבלה #${esc(p.receiptNum)}</span>
                         <b class="paid-green">${money(p.amount)}</b>
-                        <small>• תאריך: <b>${esc(p.date)}</b> ${q ? '• ' + esc(q.title) : ''} ${p.method ? '• ' + esc(p.method) : ''}</small>
+                        <small>• תאריך: <b>${esc(p.date)}</b> ${q ? '• עסקה #' + esc(q.num) + ' (' + esc(q.title) + ')' : ''} ${p.method ? '• ' + esc(p.method) : ''}</small>
                       </div>
                       <div class="row" style="margin:0">
                         <button onclick="openPaymentReceipt('${esc(p.id)}')">קבלה / הדפסה</button>
@@ -781,8 +805,9 @@ function render() {
                 <b>עסקאות והצעות של ${esc(activeCust.name)}:</b>
                 ${st.deals.map(q => {
                   const tot = calcQuote(q).total;
-                  const paid = getQuotePaid(q.id);
-                  const debt = Math.max(0, tot - paid);
+                  const netDeal = tot - st.expensesTotal;
+                  const dealPaid = st.deals.length === 1 ? st.paidAmount : getQuotePaid(q.id);
+                  const diff = netDeal - dealPaid;
                   const signUrl = (!q.locked && !q.sig && q.signToken)
                     ? `${location.origin}${location.pathname}?sign=${encodeURIComponent(q.id)}&t=${encodeURIComponent(q.signToken)}`
                     : '';
@@ -792,9 +817,13 @@ function render() {
                         <b>#${esc(q.num)} — ${esc(q.title)}</b>
                         <span class="badge ${q.goToWork ? 'ok' : 'wait'}">${q.goToWork ? 'הולך לביצוע עבודה' : 'לא הולך לביצוע'}</span>
                         <small style="display:block">
-                          סה״כ: <b>${money(tot)}</b> |
-                          שולם: <b class="paid-green">${money(paid)}</b> |
-                          חוב: <b class="${debt > 0 ? 'debt-red' : 'paid-green'}">${money(debt)}</b>
+                          עסקה: <b>${money(tot)}</b> |
+                          אחרי הוצאות: <b>${money(netDeal)}</b> |
+                          שולם: <b class="paid-green">${money(dealPaid)}</b> |
+                          ${diff < 0
+                            ? `<span class="badge owe">אני חייב ללקוח: ${money(-diff)}</span>`
+                            : `חוב: <b class="${diff > 0 ? 'debt-red' : 'paid-green'}">${money(diff)}</b>`
+                          }
                         </small>
                         ${q.locked ? `<span class="badge ok">✔ חתום (${esc(q.signedAt)})</span>` : (signUrl ? `<small style="display:block;color:var(--mute)">קישור חתימה: <a href="${esc(signUrl)}" target="_blank" rel="noopener">${esc(signUrl)}</a></small>` : '')}
                       </div>
@@ -811,7 +840,7 @@ function render() {
               </div>
 
               <div class="sub-panel">
-                <b>הוצאות / קניות עבור ${esc(activeCust.name)}:</b>
+                <b>הוצאות / קניות עבור ${esc(activeCust.name)} (יורד מסכום העסקה):</b>
                 ${st.custExpenses.map(r => `
                   <div class="list-row">
                     <div><span class="badge">${esc(r.cat)}</span> <b>${esc(r.desc)}</b> <small>(${esc(r.date)})</small></div>
@@ -850,8 +879,6 @@ function render() {
       };
     }
     const calc = calcQuote(draftQuote);
-    const paid = draftQuote.id ? getQuotePaid(draftQuote.id) : 0;
-    const debt = Math.max(0, calc.total - paid);
     const signUrl = (!draftQuote.locked && !draftQuote.sig && draftQuote.id && draftQuote.signToken)
       ? `${location.origin}${location.pathname}?sign=${encodeURIComponent(draftQuote.id)}&t=${encodeURIComponent(draftQuote.signToken)}`
       : '';
@@ -894,7 +921,6 @@ function render() {
           <div id="qTotalsBox">
             <small>לפני מע״מ: ${money(calc.sub)} | מע״מ: ${money(calc.vat)}</small>
             <div style="font-size:1.3rem;font-weight:700">סה״כ: ${money(calc.total)}</div>
-            ${draftQuote.id ? `<small>שולם: <b class="paid-green">${money(paid)}</b> | חוב: <b class="${debt > 0 ? 'debt-red' : 'paid-green'}">${money(debt)}</b></small>` : ''}
           </div>
           <div class="row" style="margin:0">
             <button class="main" data-act="saveQuote">שמור</button>
@@ -1128,7 +1154,7 @@ document.addEventListener('click', e => {
     const amount = Number($('ceAmt')?.value || 0);
     if (!desc || amount <= 0) { toast('מלא פירוט וסכום'); return; }
     db.expenses.push({ id: uid('exp'), custId: cid, cat, desc, amount, date: todayStr() });
-    saveState(); toast('ההוצאה נרשמה לכרטסת הלקוח'); render();
+    saveState(); toast('ההוצאה ירדה מהעסקה ונרשמה'); render();
   }
   else if (d.delexp) {
     db.expenses = db.expenses.filter(r => r.id !== d.delexp);
