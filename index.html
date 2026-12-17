@@ -342,7 +342,7 @@ canvas{
       <img src="./logo.jpg" alt="Wood Art Karem">
       <div>
         <div class="brand-name" id="sideBizName">Wood Art Karem</div>
-        <div class="brand-sub">נגרות בוטיק ומטבחים</div>
+        <div class="brand-sub">נגרות בוטיק ומטבחים • Firebase</div>
       </div>
     </div>
     <div class="nav-list" id="nav"></div>
@@ -365,8 +365,25 @@ canvas{
 <div id="toast"></div>
 <div id="a4-modal" style="display:none"></div>
 
-<script>
-const STORAGE_KEY = 'wak_studio_erp_v6';
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAnV_YQOsOK4nztAxlpuV9BVKf_AIZkXys",
+  authDomain: "wood-art-karem.firebaseapp.com",
+  projectId: "wood-art-karem",
+  storageBucket: "wood-art-karem.firebasestorage.app",
+  messagingSenderId: "133545338636",
+  appId: "1:133545338636:web:3fe2c2753a601a63d44b29",
+  measurementId: "G-5NKXWCS8RJ"
+};
+
+const app = initializeApp(firebaseConfig);
+const firestoreDb = getFirestore(app);
+const cloudDocRef = doc(firestoreDb, "wak_erp_v6", "main");
+
+const STORAGE_KEY = 'wak_studio_erp_v6_cache';
 const LOGO_SRC = './logo.jpg';
 const genToken = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 const todayStr = () => new Date().toLocaleDateString('he-IL');
@@ -387,41 +404,91 @@ const defaultData = {
   expenses: []
 };
 
-let db = loadState();
+function normalizeData(parsed) {
+  const base = JSON.parse(JSON.stringify(defaultData));
+  if (!parsed || typeof parsed !== 'object') return base;
+  const out = {
+    biz: Object.assign({}, base.biz, parsed.biz || {}),
+    customers: Array.isArray(parsed.customers) && parsed.customers.length ? parsed.customers : base.customers,
+    catalog: Array.isArray(parsed.catalog) ? parsed.catalog : base.catalog,
+    quotes: (parsed.quotes || []).map(q => {
+      const isLocked = Boolean(q.locked || q.sig);
+      return {
+        ...q,
+        custId: q.custId || (parsed.customers?.[0]?.id || 'c1'),
+        goToWork: q.goToWork !== undefined ? Boolean(q.goToWork) : true,
+        locked: isLocked,
+        signToken: isLocked ? '' : (q.signToken || genToken())
+      };
+    }),
+    payments: Array.isArray(parsed.payments) ? parsed.payments : [],
+    expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
+  };
+  return out;
+}
+
+let db = loadLocalCache();
 let activeTab = 'dashboard';
 let draftQuote = null;
 const urlParams = new URLSearchParams(location.search);
 let clientSignModeId = urlParams.get('sign') || '';
 let clientSignToken = urlParams.get('t') || '';
 let selectedCustId = db.customers[0]?.id || '';
+let ignoreNextSnapshot = false;
 
-function loadState() {
+function loadLocalCache() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      parsed.biz = Object.assign({}, defaultData.biz, parsed.biz || {});
-      parsed.customers = Array.isArray(parsed.customers) && parsed.customers.length ? parsed.customers : defaultData.customers;
-      parsed.quotes = (parsed.quotes || []).map(q => {
-        const isLocked = Boolean(q.locked || q.sig);
-        return {
-          ...q,
-          custId: q.custId || parsed.customers[0].id,
-          goToWork: q.goToWork !== undefined ? Boolean(q.goToWork) : true,
-          locked: isLocked,
-          signToken: isLocked ? '' : (q.signToken || genToken())
-        };
-      });
-      parsed.payments = Array.isArray(parsed.payments) ? parsed.payments : [];
-      parsed.expenses = Array.isArray(parsed.expenses) ? parsed.expenses : [];
-      return parsed;
-    }
+    if (raw) return normalizeData(JSON.parse(raw));
   } catch (e) {}
   return JSON.parse(JSON.stringify(defaultData));
 }
 
-function saveState() {
+async function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+  try {
+    ignoreNextSnapshot = true;
+    await setDoc(cloudDocRef, JSON.parse(JSON.stringify(db)));
+  } catch (err) {
+    ignoreNextSnapshot = false;
+    console.error('Firestore write error:', err);
+    toast('נשמר מקומית — בדוק הרשאות Firestore');
+  }
+}
+
+async function initCloudSync() {
+  try {
+    const snap = await getDoc(cloudDocRef);
+    if (snap.exists()) {
+      db = normalizeData(snap.data());
+      if (!selectedCustId || !db.customers.some(c => c.id === selectedCustId)) {
+        selectedCustId = db.customers[0]?.id || '';
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      render();
+    } else {
+      await setDoc(cloudDocRef, JSON.parse(JSON.stringify(db)));
+    }
+  } catch (err) {
+    console.warn('Initial Firestore fetch warning:', err);
+  }
+
+  onSnapshot(cloudDocRef, snap => {
+    if (ignoreNextSnapshot) {
+      ignoreNextSnapshot = false;
+      return;
+    }
+    if (snap.exists()) {
+      db = normalizeData(snap.data());
+      if (!selectedCustId || !db.customers.some(c => c.id === selectedCustId)) {
+        selectedCustId = db.customers[0]?.id || '';
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      render();
+    }
+  }, err => {
+    console.warn('Firestore listener error:', err);
+  });
 }
 
 const $ = id => document.getElementById(id);
@@ -450,12 +517,6 @@ function getQuotePaid(quoteId) {
     .reduce((s, p) => s + Number(p.amount || 0), 0);
 }
 
-// חישוב ברור ונקי ללקוח:
-// 1. סה"כ עסקאות
-// 2. הוצאות שקניתי (יורדות מהעסקה -> יתרת עסקה אחרי הוצאות)
-// 3. שולם לי
-// 4. חוב שנשאר (מה שנותר לשלם מהעסקה; נסגר ל-0 כששילם את העסקה)
-// 5. יתרה מהתשלום ששילם (כמה נשאר מהכסף ששילם אחרי שמורידים הוצאות)
 function getCustomerSummary(custId) {
   const deals = db.quotes.filter(q => q.custId === custId);
   const dealsTotal = deals.reduce((s, q) => s + calcQuote(q).total, 0);
@@ -666,7 +727,7 @@ function render() {
   const allNetFromPaid = summaries.reduce((s, x) => s + x.netFromPaid, 0);
 
   const titles = {
-    dashboard: ['חדר בקרה', 'סיכום הכנסות, הוצאות, חובות ויתרות מלקוחות'],
+    dashboard: ['חדר בקרה', 'סיכום הכנסות, הוצאות, חובות ויתרות מלקוחות (מסונכרן Firebase)'],
     customers: ['כרטסות לקוחות', 'הוצאות יורדות מהעסקה • שולם • חוב שנשאר באדום • יתרה מהתשלום'],
     quotes: ['הצעות ועסקאות', 'יצירת עסקה/הצעה, בחירה אם הולך לביצוע, הדפסה ו-WhatsApp'],
     settings: ['מחירון ופרטי עסק', 'פרטי העסק ומחירון קבוע']
@@ -1097,7 +1158,7 @@ document.addEventListener('click', e => {
     }
     selectedCustId = draftQuote.custId;
     saveState();
-    toast('העסקה נשמרה ועודכנה בכרטסת');
+    toast('העסקה נשמרה ב-Firebase');
     render();
   }
   else if (d.editquote) {
@@ -1125,7 +1186,7 @@ document.addEventListener('click', e => {
       method: $('payMethodInp')?.value.trim() || ''
     });
     saveState();
-    toast(`תשלום נרשם והופקה קבלה #${receiptNum}`);
+    toast(`תשלום נשמר ב-Firebase • קבלה #${receiptNum}`);
     render();
   }
   else if (d.delpay) {
@@ -1139,7 +1200,7 @@ document.addEventListener('click', e => {
     const amount = Number($('ceAmt')?.value || 0);
     if (!desc || amount <= 0) { toast('מלא פירוט וסכום'); return; }
     db.expenses.push({ id: uid('exp'), custId: cid, cat, desc, amount, date: todayStr() });
-    saveState(); toast('ההוצאה ירדה מהעסקה ונרשמה'); render();
+    saveState(); toast('ההוצאה נרשמה ב-Firebase'); render();
   }
   else if (d.delexp) {
     db.expenses = db.expenses.filter(r => r.id !== d.delexp);
@@ -1151,7 +1212,7 @@ document.addEventListener('click', e => {
     const newC = { id: uid('c'), name, phone: $('cPhone')?.value.trim() || '', city: $('cCity')?.value.trim() || '' };
     db.customers.push(newC);
     selectedCustId = newC.id;
-    saveState(); toast('הלקוח נוסף'); render();
+    saveState(); toast('הלקוח נשמר ב-Firebase'); render();
   }
   else if (d.delcust) {
     db.customers = db.customers.filter(x => x.id !== d.delcust);
@@ -1174,11 +1235,12 @@ document.addEventListener('click', e => {
       phone: $('bPhone')?.value.trim() || '',
       vatRate: Number($('bVat')?.value ?? 18)
     };
-    saveState(); toast('פרטי העסק נשמרו'); render();
+    saveState(); toast('פרטי העסק נשמרו ב-Firebase'); render();
   }
 });
 
 render();
+initCloudSync();
 </script>
 </body>
 </html>
