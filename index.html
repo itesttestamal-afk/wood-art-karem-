@@ -407,7 +407,7 @@ const app = initializeApp(firebaseConfig);
 const firestoreDb = getFirestore(app);
 const cloudDocRef = doc(firestoreDb, "wak_erp_v6", "main");
 
-const STORAGE_KEY = 'wak_studio_erp_v14_cache';
+const STORAGE_KEY = 'wak_studio_erp_v15_cache';
 const LOGO_SRC = './logo.jpg';
 const genToken = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 const todayStr = () => new Date().toLocaleDateString('he-IL');
@@ -460,7 +460,7 @@ function normalizeData(parsed) {
         ...q,
         custId: q.custId || (customers[0]?.id || 'c1'),
         goToWork: q.goToWork !== undefined ? Boolean(q.goToWork) : true,
-        vat: q.vat !== undefined ? Boolean(q.vat) : false,
+        vat: Boolean(q.vat),
         locked: isLocked,
         signToken: isLocked ? '' : (q.signToken || genToken())
       };
@@ -560,7 +560,7 @@ async function initCloudSync() {
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const money = n => '₪' + Number(n || 0).toLocaleString('he-IL', {maximumFractionDigits: 0});
+const money = n => '₪' + Number(n || 0).toLocaleString('he-IL', {maximumFractionDigits: 2});
 const uid = p => p + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
 
 function toast(msg) {
@@ -642,6 +642,98 @@ function getWaUrlForQuote(q) {
   const text = `שלום ${c ? c.name : 'לקוח'},\n${db.biz.name} — מסמך #${q.num}\nפרויקט: ${q.title}\nסה״כ עסקה: ${money(t.total)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
   return getWaUrlForCustomer(q.custId, text);
 }
+
+window.openCustomerHistoryPrint = function(custId) {
+  const c = db.customers.find(x => x.id === custId);
+  if (!c) return;
+  const st = getCustomerSummary(custId);
+
+  $('a4-modal').style.display = 'block';
+  $('a4-modal').innerHTML = `
+    <div class="a4-bar">
+      <button class="main" onclick="window.print()">הדפסת כל היסטוריית הכרטסת (PDF)</button>
+      <button onclick="document.getElementById('a4-modal').style.display='none'">סגור</button>
+    </div>
+    <div class="a4-page">
+      <img class="a4-wm" src="${LOGO_SRC}" alt="">
+      <div class="a4-body">
+        <div class="a4-top">
+          <div style="display:flex;align-items:center;gap:12px">
+            <img class="a4-logo" src="${LOGO_SRC}" alt="Logo">
+            <div>
+              <div style="font-size:22px;font-weight:700">${esc(db.biz.name)}</div>
+              <div style="font-size:13px;color:#444">${esc(db.biz.phone || '')}</div>
+            </div>
+          </div>
+          <div style="text-align:left">
+            <div style="font-size:20px;font-weight:700;color:#1e563f">היסטוריית כרטסת לקוח</div>
+            <div><b>תאריך הפקה:</b> ${todayStr()}</div>
+          </div>
+        </div>
+
+        <div style="background:#f8f6f0;border:1px solid #ddd;border-radius:6px;padding:12px;margin-bottom:14px">
+          <div><b>לקוח:</b> ${esc(c.name)} • <b>מס׳ לקוח:</b> ${esc(c.custNum || '')} ${c.phone ? '• ' + esc(c.phone) : ''} ${c.city ? '• ' + esc(c.city) : ''}</div>
+        </div>
+
+        <h3 style="margin:12px 0 6px">עסקאות והצעות</h3>
+        <table class="a4-tbl">
+          <thead><tr><th>מס׳</th><th>תאריך</th><th>פרויקט / עסקה</th><th>כולל מע״מ</th><th>סכום</th></tr></thead>
+          <tbody>
+            ${st.deals.length ? st.deals.map(q => `
+              <tr>
+                <td>#${esc(q.num)}</td>
+                <td>${esc(q.date || '')}</td>
+                <td>${esc(q.title)}</td>
+                <td>${q.vat ? 'כן' : 'לא'}</td>
+                <td><b>${money(calcQuote(q).total)}</b></td>
+              </tr>
+            `).join('') : '<tr><td colspan="5">אין עסקאות רשומות</td></tr>'}
+          </tbody>
+        </table>
+
+        <h3 style="margin:14px 0 6px">תשלומים וקבלות</h3>
+        <table class="a4-tbl">
+          <thead><tr><th>קבלה</th><th>תאריך</th><th>אופן תשלום</th><th>סכום ששולם</th></tr></thead>
+          <tbody>
+            ${st.custPayments.length ? st.custPayments.map(p => `
+              <tr>
+                <td>#${esc(p.receiptNum)}</td>
+                <td>${esc(p.date)}</td>
+                <td>${esc(p.method || '')}</td>
+                <td><b>${money(p.amount)}</b></td>
+              </tr>
+            `).join('') : '<tr><td colspan="4">אין תשלומים רשומים</td></tr>'}
+          </tbody>
+        </table>
+
+        <h3 style="margin:14px 0 6px">הזמנות</h3>
+        <table class="a4-tbl">
+          <thead><tr><th>מס׳ הזמנה</th><th>תאריך</th><th>פירוט</th><th>כמות</th><th>סכום</th></tr></thead>
+          <tbody>
+            ${st.custOrders.length ? st.custOrders.map(r => `
+              <tr>
+                <td>#${esc(r.orderNum)}</td>
+                <td>${esc(r.date)}</td>
+                <td>${esc(r.desc)}</td>
+                <td>${esc(r.qty || 1)}</td>
+                <td><b>${money(r.amount)}</b></td>
+              </tr>
+            `).join('') : '<tr><td colspan="5">אין הזמנות רשומות</td></tr>'}
+          </tbody>
+        </table>
+
+        <div style="display:flex;justify-content:flex-end;margin-top:14px">
+          <div style="min-width:280px;border:1px solid #ccc;border-radius:6px;padding:12px;background:rgba(255,255,255,.94)">
+            <div>סה״כ עסקאות: <b>${money(st.dealsTotal)}</b></div>
+            <div style="color:#1b7340;margin-top:4px">סה״כ שולם: <b>${money(st.paidAmount)}</b></div>
+            <div style="color:${st.debtLeft > 0 ? '#c62828' : '#1b7340'};margin-top:4px"><b>חוב שנשאר: ${money(st.debtLeft)}</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  setTimeout(() => { window.print(); }, 120);
+};
 
 window.openOrderDoc = function(ordId) {
   const r = db.orders.find(x => x.id === ordId);
@@ -808,6 +900,7 @@ window.openPrintDoc = function(qId) {
 
         <div style="display:flex;justify-content:flex-end">
           <div style="min-width:270px;border:1px solid #ccc;border-radius:6px;padding:10px;background:rgba(255,255,255,.94)">
+            ${q.vat ? `<div>לפני מע״מ: <b>${money(t.sub)}</b></div><div>מע״מ (${t.rate}%): <b>${money(t.vat)}</b></div>` : ''}
             <div>סה״כ עסקה: <b>${money(t.total)}</b></div>
             <div style="color:#1b7340;margin-top:4px">שולם בפועל: <b>${money(st.paidAmount)}</b></div>
             <div style="color:${st.debtLeft > 0 ? '#c62828' : '#1b7340'};margin-top:4px"><b>חוב שנשאר: ${money(st.debtLeft)}</b></div>
@@ -859,6 +952,20 @@ function getFilteredOrders() {
     .sort((a, b) => (b.id || '').localeCompare(a.id || ''));
 }
 
+function renderQuoteTotalsHtml(q) {
+  const calc = calcQuote(q);
+  if (q.vat) {
+    return `
+      <small>לפני מע״מ: <b>${money(calc.sub)}</b> | מע״מ (${calc.rate}%): <b>${money(calc.vat)}</b></small>
+      <div style="font-size:1.3rem;font-weight:700">סה״כ כולל מע״מ: ${money(calc.total)}</div>
+    `;
+  }
+  return `
+    <small>ללא מע״מ</small>
+    <div style="font-size:1.3rem;font-weight:700">סה״כ: ${money(calc.total)}</div>
+  `;
+}
+
 function render() {
   renderNav();
 
@@ -879,9 +986,9 @@ function render() {
 
   const titles = {
     dashboard: ['חדר בקרה', 'עסקאות, תשלומים, חובות לקוחות, הזמנות ורווחים'],
-    customers: ['כרטסות לקוחות', 'ניהול כרטסת לקוח, תשלומים, חובות והזמנות'],
+    customers: ['כרטסות לקוחות', 'ניהול כרטסת לקוח, תשלומים, חובות, הזמנות והדפסת היסטוריה'],
     orders: ['הזמנות', 'רשימת מוצרים, כמות וחישוב לפי כמויות, סינון והזמנות'],
-    quotes: ['הצעות ועסקאות', 'תיאור עבודה ומחיר, חישוב / הסר מע״מ, ביצוע והדפסה'],
+    quotes: ['הצעות ועסקאות', 'תיאור עבודה ומחיר, חישוב / ביטול מע״מ, ביצוע והדפסה'],
     settings: ['מחירון ופרטי עסק', 'פרטי העסק ורשימת מוצרים / מחירון קבוע']
   };
   $('pageTitle').textContent = titles[activeTab][0];
@@ -959,6 +1066,7 @@ function render() {
                   <small dir="ltr">${esc(activeCust.phone || '')}</small> ${activeCust.city ? '• <small>' + esc(activeCust.city) + '</small>' : ''}
                 </div>
                 <div class="row" style="margin:0">
+                  <button onclick="openCustomerHistoryPrint('${esc(activeCust.id)}')">הדפסת היסטוריית כרטסת</button>
                   <button class="wood" data-jumpneworder4cust="${esc(activeCust.id)}">+ הזמנה חדשה</button>
                   <button class="main" data-newquote4cust="${esc(activeCust.id)}">+ עסקה / הצעה</button>
                   <a class="btn wa" href="${getWaUrlForCustomer(activeCust.id, custWaText)}" target="_blank" rel="noopener">WhatsApp</a>
@@ -1140,7 +1248,6 @@ function render() {
         locked: false
       };
     }
-    const calc = calcQuote(draftQuote);
     const signUrl = (!draftQuote.locked && !draftQuote.sig && draftQuote.id && draftQuote.signToken)
       ? `${location.origin}${location.pathname}?sign=${encodeURIComponent(draftQuote.id)}&t=${encodeURIComponent(draftQuote.signToken)}`
       : '';
@@ -1150,8 +1257,8 @@ function render() {
         <div class="row" style="justify-content:space-between">
           <h2 style="margin:0">${draftQuote.id ? 'עריכת עסקה #' + esc(draftQuote.num) : 'עסקה / הצעה חדשה'}</h2>
           <div class="row" style="margin:0">
-            <button class="wood" data-act="toggleVat">${draftQuote.vat ? 'הסר מע״מ' : 'חישוב מע״מ'}</button>
-            <button data-act="resetDraft">+ חדש</button>
+            <button type="button" class="wood" data-act="toggleVat">${draftQuote.vat ? 'ביטול מע״מ' : 'חישוב מע״מ'}</button>
+            <button type="button" data-act="resetDraft">+ חדש</button>
           </div>
         </div>
         <div class="row">
@@ -1172,21 +1279,18 @@ function render() {
               <input class="grow" placeholder="תאר מה העבודה" data-qitem="${idx}" data-f="name" value="${esc(it.name)}">
               <input class="num" type="number" min="0" step="any" placeholder="כמות" data-qitem="${idx}" data-f="qty" value="${esc(it.qty)}">
               <input class="num" type="number" min="0" step="any" placeholder="מחיר" data-qitem="${idx}" data-f="price" value="${esc(it.price)}">
-              <button class="danger" data-delqitem="${idx}">✕</button>
+              <button type="button" class="danger" data-delqitem="${idx}">✕</button>
             </div>
           `).join('')}
-          <button style="margin-top:6px" data-act="addQItem">+ הוסף שורה</button>
+          <button type="button" style="margin-top:6px" data-act="addQItem">+ הוסף שורה</button>
         </div>
 
         <div class="row" style="justify-content:space-between;background:var(--surface-alt);padding:10px 12px;border-radius:9px;border:1px solid var(--line);margin-top:10px">
-          <div id="qTotalsBox">
-            <small>${draftQuote.vat ? `לפני מע״מ: ${money(calc.sub)} | מע״מ (${calc.rate}%): ${money(calc.vat)}` : 'ללא מע״מ'}</small>
-            <div style="font-size:1.3rem;font-weight:700">סה״כ: ${money(calc.total)}</div>
-          </div>
+          <div id="qTotalsBox">${renderQuoteTotalsHtml(draftQuote)}</div>
           <div class="row" style="margin:0">
-            <button class="wood" data-act="toggleVat">${draftQuote.vat ? 'הסר מע״מ' : 'חישוב מע״מ'}</button>
-            <button class="main" data-act="saveQuote">שמור</button>
-            ${draftQuote.id ? `<button onclick="openPrintDoc('${esc(draftQuote.id)}')">הדפסה / קבלה</button>` : ''}
+            <button type="button" class="wood" data-act="toggleVat">${draftQuote.vat ? 'ביטול מע״מ' : 'חישוב מע״מ'}</button>
+            <button type="button" class="main" data-act="saveQuote">שמור</button>
+            ${draftQuote.id ? `<button type="button" onclick="openPrintDoc('${esc(draftQuote.id)}')">הדפסה / קבלה</button>` : ''}
             ${draftQuote.id ? `<a class="btn wa" href="${getWaUrlForQuote(draftQuote)}" target="_blank" rel="noopener">שלח ב-WhatsApp</a>` : ''}
           </div>
         </div>
@@ -1236,11 +1340,8 @@ function render() {
 
 function refreshQuoteLiveTotals() {
   if (!draftQuote || activeTab !== 'quotes') return;
-  const calc = calcQuote(draftQuote);
   const tBox = $('qTotalsBox');
-  if (tBox) {
-    tBox.innerHTML = `<small>${draftQuote.vat ? `לפני מע״מ: ${money(calc.sub)} | מע״מ (${calc.rate}%): ${money(calc.vat)}` : 'ללא מע״מ'}</small><div style="font-size:1.3rem;font-weight:700">סה״כ: ${money(calc.total)}</div>`;
-  }
+  if (tBox) tBox.innerHTML = renderQuoteTotalsHtml(draftQuote);
 }
 
 function recalcOrderFromQtyUnit() {
@@ -1414,6 +1515,7 @@ document.addEventListener('click', e => {
   }
   else if (d.act === 'toggleVat' && draftQuote) {
     draftQuote.vat = !draftQuote.vat;
+    toast(draftQuote.vat ? `נוסף מע״מ (${db.biz.vatRate ?? 18}%)` : 'המע״מ בוטל');
     render();
   }
   else if (d.act === 'resetDraft') { draftQuote = null; render(); }
