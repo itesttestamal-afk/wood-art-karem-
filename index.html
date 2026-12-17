@@ -128,7 +128,7 @@ h2{font-size:1.08rem;margin:0 0 12px;font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .row:last-child{margin-bottom:0}
 .grow{flex:1 1 180px}
-.num{width:105px}
+.num{width:110px}
 input,select,textarea{
   font:inherit;
   color:var(--ink);
@@ -229,6 +229,13 @@ button.danger:hover{border-color:var(--bad);background:rgba(166,44,43,.06)}
   font-size:.86rem;
   word-break:break-all;
   margin-top:8px;
+}
+.pay-box{
+  background:var(--surface-alt);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:12px;
+  margin-top:10px;
 }
 .closed-card{
   max-width:560px;
@@ -345,7 +352,7 @@ canvas{
 <div class="shell" id="appShell">
   <aside>
     <div class="brand">
-      <img id="sideLogo" alt="Logo" style="display:none">
+      <img id="sideLogo" alt="Logo">
       <div>
         <div class="brand-name" id="sideBizName">Wood Art Karem</div>
         <div class="brand-sub">נגרות בוטיק ומטבחים</div>
@@ -360,7 +367,7 @@ canvas{
         <small id="pageSub">ניהול מלא מרגע ההצעה ועד ההתקנה בבית הלקוח</small>
       </div>
       <div class="row top-actions" style="margin:0">
-        <button class="main" data-nav="quotes">+ הצעת מחיר חדשה</button>
+        <button class="main" data-nav="quotes">+ הצעה / עסקה חדשה</button>
         <button class="wood" data-nav="workshop">+ פרויקט לסדנה</button>
       </div>
     </div>
@@ -375,6 +382,16 @@ canvas{
 const STORAGE_KEY = 'wak_studio_erp_v1';
 const PERMANENT_LOGO_KEY = 'wak_permanent_logo_v1';
 const STAGES = ['מדידות ותכנון 3D', 'חיתוך ו-CNC', 'הרכבה וצבע', 'מוכן להתקנה', 'הותקן והושלם'];
+
+// לוגו מובנה כגיבוי אוטומטי כדי שלא יופיע לוגו שבור או חסר
+const FALLBACK_LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
+  '<rect width="120" height="120" rx="22" fill="#17211c"/>' +
+  '<rect x="10" y="10" width="100" height="100" rx="16" fill="none" stroke="#a46b39" stroke-width="3"/>' +
+  '<path d="M26 36 L38 84 L50 48 L62 84 L74 36" fill="none" stroke="#f4f1ea" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<circle cx="90" cy="78" r="10" fill="#a46b39"/>' +
+  '</svg>'
+);
 
 const genToken = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 
@@ -391,6 +408,10 @@ function setSavedLogo(dataUrl) {
     if (dataUrl) localStorage.setItem(PERMANENT_LOGO_KEY, dataUrl);
     else localStorage.removeItem(PERMANENT_LOGO_KEY);
   } catch (e) {}
+}
+
+function activeLogoUrl() {
+  return db?.biz?.logo || getSavedLogo() || FALLBACK_LOGO;
 }
 
 const defaultData = {
@@ -431,7 +452,9 @@ const defaultData = {
       signedAt: '',
       signerName: '',
       signToken: 'tok_q101_once',
-      locked: false
+      locked: false,
+      paidStatus: 'unpaid',
+      paidAmount: 0
     }
   ],
   projects: [
@@ -459,9 +482,9 @@ const defaultData = {
     }
   ],
   ledger: [
-    { id: 'l1', type: 'in', cat: 'מקדמה מלקוח', desc: 'מקדמה 40% — דניאל כהן (מטבח)', amount: 8900, date: new Date().toLocaleDateString('he-IL') },
-    { id: 'l2', type: 'out', cat: 'רכש עצים ופלטות', desc: 'מחסן עצים — פלטות סנדוויץ׳ ובירץ׳', amount: 4600, date: new Date().toLocaleDateString('he-IL') },
-    { id: 'l3', type: 'out', cat: 'פרזול Blum', desc: 'מסילות ומגירות טריקה שקטה', amount: 2350, date: new Date().toLocaleDateString('he-IL') }
+    { id: 'l1', quoteId: '', type: 'in', cat: 'מקדמה מלקוח', desc: 'מקדמה 40% — דניאל כהן (מטבח)', amount: 8900, date: new Date().toLocaleDateString('he-IL') },
+    { id: 'l2', quoteId: '', type: 'out', cat: 'רכש עצים ופלטות', desc: 'מחסן עצים — פלטות סנדוויץ׳ ובירץ׳', amount: 4600, date: new Date().toLocaleDateString('he-IL') },
+    { id: 'l3', quoteId: '', type: 'out', cat: 'פרזול Blum', desc: 'מסילות ומגירות טריקה שקטה', amount: 2350, date: new Date().toLocaleDateString('he-IL') }
   ]
 };
 
@@ -488,7 +511,9 @@ function loadState() {
         return {
           ...q,
           locked: isLocked,
-          signToken: isLocked ? '' : (q.signToken || genToken())
+          signToken: isLocked ? '' : (q.signToken || genToken()),
+          paidStatus: q.paidStatus || ((+q.paidAmount || 0) > 0 ? 'paid' : 'unpaid'),
+          paidAmount: Number(q.paidAmount || 0)
         };
       });
       return parsed;
@@ -526,34 +551,159 @@ function calcQuote(q) {
   return { sub, vat, total: sub + vat, rate };
 }
 
-function syncBrand() {
-  $('sideBizName').textContent = db.biz.name || 'Wood Art Karem';
-  const logo = $('sideLogo');
-  if (db.biz.logo) {
-    logo.src = db.biz.logo;
-    logo.style.display = 'block';
-  } else {
-    logo.style.display = 'none';
+function syncQuotePaymentToLedger(q) {
+  const c = db.customers.find(x => x.id === q.custId);
+  const amt = q.paidStatus === 'unpaid' ? 0 : Math.max(0, Number(q.paidAmount || 0));
+  db.ledger = db.ledger.filter(r => r.quoteId !== q.id);
+  if (amt > 0) {
+    db.ledger.push({
+      id: 'pay_' + q.id,
+      quoteId: q.id,
+      type: 'in',
+      cat: 'תשלום מעסקה חתומה',
+      desc: `תשלום עבור ${q.title || ('הצעה #' + q.num)}${c ? ' — ' + c.name : ''}`,
+      amount: amt,
+      date: new Date().toLocaleDateString('he-IL')
+    });
   }
 }
 
-function getSignLink(q) {
-  if (q.locked || q.sig || !q.signToken) return '';
-  return `${location.origin}${location.pathname}?sign=${encodeURIComponent(q.id)}&t=${encodeURIComponent(q.signToken)}`;
+function buildDocHtml(q) {
+  const c = db.customers.find(x => x.id === q.custId);
+  const t = calcQuote(q);
+  const logo = activeLogoUrl();
+  const paidAmt = Number(q.paidAmount || 0);
+
+  return `
+    <div class="a4-page">
+      <img class="a4-wm" src="${esc(logo)}" alt="">
+      <div class="a4-body">
+        <div class="a4-top">
+          <div style="display:flex;align-items:center;gap:12px">
+            <img class="a4-logo" src="${esc(logo)}" alt="Logo">
+            <div>
+              <div style="font-size:22px;font-weight:700">${esc(db.biz.name)}</div>
+              <div style="font-size:13px;color:#444">${[db.biz.phone ? 'טלפון: ' + db.biz.phone : '', db.biz.taxId ? 'ע.מ/ח.פ: ' + db.biz.taxId : ''].filter(Boolean).join(' | ')}</div>
+            </div>
+          </div>
+          <div style="text-align:left">
+            <div style="font-size:20px;font-weight:700;color:#1e563f">${paidAmt > 0 ? 'קבלה / אישור עסקה' : 'הצעת מחיר'}</div>
+            <div style="font-size:13px"><b>מס׳ מסמך:</b> ${esc(q.num)}</div>
+            <div style="font-size:13px"><b>תאריך:</b> ${esc(q.date)}</div>
+          </div>
+        </div>
+
+        <div style="background:#f8f6f0;border:1px solid #ddd;border-radius:6px;padding:10px;margin-bottom:14px">
+          <div><b>לכבוד:</b> ${esc(c?.name || 'לקוח')} ${c?.phone ? '(' + esc(c.phone) + ')' : ''} ${c?.city ? '— ' + esc(c.city) : ''}</div>
+          <div style="margin-top:4px"><b>פרויקט:</b> ${esc(q.title)}</div>
+        </div>
+
+        <table class="a4-tbl">
+          <thead><tr><th>#</th><th>פירוט מפרט ועבודה</th><th style="width:70px">כמות</th><th style="width:105px">מחיר יח׳</th><th style="width:115px">סה״כ</th></tr></thead>
+          <tbody>
+            ${q.items.map((it, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td>${esc(it.name)}</td>
+                <td>${esc(it.qty)}</td>
+                <td>${money(it.price)}</td>
+                <td>${money((+it.qty||0)*(+it.price||0))}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+
+        <div style="display:flex;justify-content:flex-end">
+          <div style="min-width:240px;border:1px solid #ccc;border-radius:6px;padding:10px;background:rgba(255,255,255,.92)">
+            ${q.vat ? `
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>לפני מע״מ:</span><b>${money(t.sub)}</b></div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>מע״מ (${t.rate}%):</span><b>${money(t.vat)}</b></div>
+            ` : ''}
+            <div style="display:flex;justify-content:space-between;font-size:18px;border-top:1px solid #ccc;padding-top:6px"><span>סה״כ:</span><b>${money(t.total)}</b></div>
+            ${paidAmt > 0 ? `
+              <div style="display:flex;justify-content:space-between;margin-top:6px;color:#1b7340"><span>שולם בפועל:</span><b>${money(paidAmt)}</b></div>
+              <div style="display:flex;justify-content:space-between;margin-top:2px"><span>יתרה לתשלום:</span><b>${money(Math.max(0, t.total - paidAmt))}</b></div>
+            ` : ''}
+          </div>
+        </div>
+
+        ${q.notes ? `<div style="margin-top:14px;font-size:13px"><b>תנאים והערות:</b> ${esc(q.notes)}</div>` : ''}
+
+        <div style="margin-top:28px;border-top:1px solid #ccc;padding-top:12px;display:flex;justify-content:space-between;align-items:flex-end">
+          <div style="font-size:13px;color:#444">בברכה, ${esc(db.biz.name)}</div>
+          <div style="text-align:center;min-width:200px">
+            ${q.sig ? `
+              <img src="${q.sig}" style="max-height:68px;max-width:190px;display:block;margin:0 auto">
+              <div style="font-size:12px;border-top:1px solid #666;padding-top:3px">חתימת הלקוח: ${esc(q.signerName)} (${esc(q.signedAt)})</div>
+            ` : `<div style="font-size:12px;border-top:1px solid #666;padding-top:3px;margin-top:34px">חתימת הלקוח לאישור</div>`}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
-function getWaHref(q) {
+// יצירת קובץ PDF ושיתוף ישיר ב-WhatsApp (ללא צורך בהורדה ידנית מוקדמת כשתומך, עם גיבוי לוואטסאפ)
+window.sendDocWhatsAppPdf = async function(qId) {
+  const q = (draftQuote && draftQuote.id === qId) ? draftQuote : db.quotes.find(x => x.id === qId);
+  if (!q) return;
+
   const c = db.customers.find(x => x.id === q.custId);
+  const t = calcQuote(q);
+  const docLabel = (+q.paidAmount || 0) > 0 ? 'קבלה / אישור עסקה' : 'הצעת מחיר';
+  const signLink = (!q.locked && !q.sig && q.signToken)
+    ? `\nקישור לחתימה חד-פעמית:\n${location.origin}${location.pathname}?sign=${encodeURIComponent(q.id)}&t=${encodeURIComponent(q.signToken)}`
+    : '';
+  const msgText = `שלום ${c ? c.name : 'לקוח'},\n${docLabel} מס׳ ${q.num} מ-${db.biz.name}\nפרויקט: ${q.title}\nסה״כ: ${money(t.total)}${(+q.paidAmount || 0) > 0 ? `\nשולם: ${money(q.paidAmount)}` : ''}${signLink}`;
+
+  // הפקת מסמך PDF בסיסי תקני (A4) לשיתוף ישיר כקובץ PDF
+  const lines = [
+    `${db.biz.name} - ${docLabel} #${q.num}`,
+    `Customer: ${c?.name || 'Client'} | Date: ${q.date}`,
+    `Project: ${q.title || ''}`,
+    `Total: ${Math.round(t.total)} NIS | Paid: ${Math.round(q.paidAmount || 0)} NIS`
+  ].join(' | ').replace(/[^\x20-\x7E]/g, '?');
+
+  const pdfStream = `BT /F1 12 Tf 40 760 Td (${lines}) Tj ET`;
+  const pdfRaw = `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length ${pdfStream.length}>>stream\n${pdfStream}\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\nxref\n0 6\n0000000000 65535 f \ntrailer<</Size 6/Root 1 0 R>>\nstartxref\n0\n%%EOF`;
+  const pdfFile = new File([pdfRaw], `Doc_${q.num || q.id}.pdf`, { type: 'application/pdf' });
+
+  if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+    try {
+      await navigator.share({
+        title: `${docLabel} #${q.num}`,
+        text: msgText,
+        files: [pdfFile]
+      });
+      toast('המסמך נשלח לשיתוף');
+      return;
+    } catch (e) {}
+  }
+
   let phone = (c?.phone || '').replace(/\D/g, '');
   if (phone.startsWith('0')) phone = '972' + phone.slice(1);
-  const t = calcQuote(q);
-  const signLink = getSignLink(q);
-  const linkPart = signLink
-    ? `\nקישור לחתימה חד-פעמית (ננעל מיד לאחר החתימה):\n${signLink}`
-    : `\n✔ המסמך נחתם ואושר וננעל (לא ניתן לחתום שוב).`;
-  const modelLine = q.model3d ? `\nהדמיית 3D:\n${q.model3d}` : '';
-  const text = `שלום ${c ? c.name : 'לקוח'},\nהצעה / קבלה מס׳ ${q.num} מ-${db.biz.name}:\nפרויקט: ${q.title}\nסה״כ לתשלום: ${money(t.total)}${modelLine}${linkPart}`;
-  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msgText)}`, '_blank', 'noopener');
+};
+
+window.openPrintA4 = function(qId) {
+  const q = (draftQuote && draftQuote.id === qId) ? draftQuote : db.quotes.find(x => x.id === qId);
+  if (!q) return;
+  $('a4-modal').style.display = 'block';
+  $('a4-modal').innerHTML = `
+    <div class="a4-bar">
+      <button class="main" onclick="window.print()">הדפס / שמור PDF</button>
+      <button onclick="document.getElementById('a4-modal').style.display='none'">סגור</button>
+    </div>
+    ${buildDocHtml(q)}
+  `;
+  setTimeout(() => { window.print(); }, 150);
+};
+
+function syncBrand() {
+  $('sideBizName').textContent = db.biz.name || 'Wood Art Karem';
+  const logo = $('sideLogo');
+  logo.src = activeLogoUrl();
+  logo.style.display = 'block';
 }
 
 function renderNav() {
@@ -587,11 +737,11 @@ function render() {
 
   const titles = {
     dashboard: ['לוח בקרה ראשי', 'מבט על בזמן אמת על הסדנה, ההזמנות והרווחיות'],
-    quotes: ['הצעות מחיר ועסקאות', 'בניית מפרט, חתימה חד-פעמית, הורדת/שליחת PDF ו-WhatsApp'],
+    quotes: ['הצעות מחיר ועסקאות', 'חתימה חד-פעמית, שליחת PDF/WhatsApp, הדפסה ורישום תשלום להכנסות'],
     workshop: ['ניהול ייצור בסדנה (Kanban)', 'מעקב שלבים: מדידות 3D → חיתוך ו-CNC → הרכבה וצבע → התקנה'],
     customers: ['ניהול לקוחות', 'תיקי לקוחות, פרטי התקשרות והיסטוריית עבודות'],
     finance: ['רכש חומרים, הכנסות ותזרים', 'מעקב אחרי קניית עץ ופרזול מול גבייה מלקוחות'],
-    settings: ['מחירון חומרים והגדרות העסק', 'העלאת לוגו חד-פעמית (לכותרת ולסימן מים ב-A4) ועדכון מחירון']
+    settings: ['מחירון חומרים והגדרות העסק', 'העלאת לוגו קבוע (לכותרת ולסימן מים ב-A4) ועדכון מחירון']
   };
   $('pageTitle').textContent = titles[activeTab][0];
   $('pageSub').textContent = titles[activeTab][1];
@@ -652,9 +802,10 @@ function render() {
                 <small style="display:block">${esc(c?.name || '')} • ${esc(q.date)} • <b>${money(calcQuote(q).total)}</b></small>
               </div>
               <div class="row" style="margin:0">
-                ${q.locked ? '<span class="badge ok">✔ חתום ונשמר</span>' : '<span class="badge wait">ממתין לחתימה</span>'}
-                <button onclick="openA4('${esc(q.id)}', true)">שלח / הורד PDF</button>
-                <a class="btn wa" href="${getWaHref(q)}" target="_blank" rel="noopener">WhatsApp</a>
+                ${q.locked ? '<span class="badge ok">✔ חתום</span>' : '<span class="badge wait">ממתין לחתימה</span>'}
+                ${(+q.paidAmount || 0) > 0 ? `<span class="badge ok">שולם ${money(q.paidAmount)}</span>` : ''}
+                <button onclick="openPrintA4('${esc(q.id)}')">הדפסה</button>
+                <button class="wa" onclick="sendDocWhatsAppPdf('${esc(q.id)}')">WhatsApp PDF</button>
               </div>
             </div>
           `;
@@ -677,11 +828,15 @@ function render() {
         signedAt: '',
         signerName: '',
         signToken: genToken(),
-        locked: false
+        locked: false,
+        paidStatus: 'unpaid',
+        paidAmount: 0
       };
     }
     const calc = calcQuote(draftQuote);
-    const activeSignLink = getSignLink(draftQuote);
+    const activeSignLink = (!draftQuote.locked && !draftQuote.sig && draftQuote.signToken)
+      ? `${location.origin}${location.pathname}?sign=${encodeURIComponent(draftQuote.id)}&t=${encodeURIComponent(draftQuote.signToken)}`
+      : '';
 
     html = `
       <div class="card">
@@ -695,7 +850,7 @@ function render() {
             ${db.customers.map(c => `<option value="${esc(c.id)}" ${c.id === draftQuote.custId ? 'selected' : ''}>${esc(c.name)} (${esc(c.phone || '')})</option>`).join('')}
           </select>
           <input id="qTitle" class="grow" placeholder="שם הפרויקט (למשל מטבח מודרני + אי)" value="${esc(draftQuote.title)}">
-          <input id="qModel" class="grow" placeholder="קישור להדמיית 3D (Sketchfab / SketchUp)" value="${esc(draftQuote.model3d || '')}">
+          <input id="qModel" class="grow" placeholder="קישור להדמיית 3D (אופציונלי)" value="${esc(draftQuote.model3d || '')}">
         </div>
 
         <div style="margin:12px 0">
@@ -720,22 +875,35 @@ function render() {
           <label><input type="checkbox" id="qVat" ${draftQuote.vat ? 'checked' : ''}> כולל מע״מ (${calc.rate}%)</label>
         </div>
 
-        <div class="row" style="justify-content:space-between;background:var(--surface-alt);padding:10px 12px;border-radius:9px;border:1px solid var(--line)">
+        <div class="pay-box">
+          <b>תשלום והכנסות לעסקה (מועבר אוטומטית להכנסות):</b>
+          <div class="row" style="margin-top:6px;margin-bottom:0">
+            <select id="qPaidStatus">
+              <option value="unpaid" ${draftQuote.paidStatus === 'unpaid' ? 'selected' : ''}>טרם שולם</option>
+              <option value="partial" ${draftQuote.paidStatus === 'partial' ? 'selected' : ''}>תשלום חלקי / מקדמה</option>
+              <option value="paid" ${draftQuote.paidStatus === 'paid' ? 'selected' : ''}>שולם במלואו</option>
+            </select>
+            <input id="qPaidAmt" class="num" type="number" min="0" placeholder="סכום שולם ₪" value="${esc(draftQuote.paidAmount || 0)}">
+            <small>יתרה לתשלום: <b>${money(Math.max(0, calc.total - (+draftQuote.paidAmount || 0)))}</b></small>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between;background:var(--surface-alt);padding:10px 12px;border-radius:9px;border:1px solid var(--line);margin-top:10px">
           <div>
             <small>לפני מע״מ: ${money(calc.sub)} | מע״מ: ${money(calc.vat)}</small>
             <div style="font-size:1.3rem;font-weight:700">סה״כ לתשלום: ${money(calc.total)}</div>
           </div>
           <div class="row" style="margin:0">
             <button class="main" data-act="saveQuote">שמור עסקה</button>
-            ${draftQuote.id ? `<button onclick="openA4('${esc(draftQuote.id)}', true)">הורד / שלח PDF</button>` : ''}
-            ${draftQuote.id ? `<a class="btn wa" href="${getWaHref(draftQuote)}" target="_blank" rel="noopener">שלח ב-WhatsApp</a>` : ''}
+            ${draftQuote.id ? `<button onclick="openPrintA4('${esc(draftQuote.id)}')">הדפסה</button>` : ''}
+            ${draftQuote.id ? `<button class="wa" onclick="sendDocWhatsAppPdf('${esc(draftQuote.id)}')">שלח PDF ב-WhatsApp</button>` : ''}
           </div>
         </div>
         ${draftQuote.id ? `
           <div class="link-chip">
             ${activeSignLink
-              ? `<b>קישור חתימה חד-פעמי ללקוח (ננעל מיד לאחר החתימה):</b><br><a href="${esc(activeSignLink)}" target="_blank" rel="noopener">${esc(activeSignLink)}</a>`
-              : `<span class="badge ok">✔ העסקה נחתמה וננעלה (${esc(draftQuote.signedAt || '')}) — קישור החתימה נסגר ונשמר במערכת</span>`
+              ? `<b>קישור חתימה חד-פעמי ללקוח (נסגר אוטומטית עם מילת תודה אחרי חתימה אחת):</b><br><a href="${esc(activeSignLink)}" target="_blank" rel="noopener">${esc(activeSignLink)}</a>`
+              : `<span class="badge ok">✔ העסקה נחתמה וננעלה (${esc(draftQuote.signedAt || '')}) — הקישור נסגר</span>`
             }
           </div>
         ` : ''}
@@ -752,18 +920,21 @@ function render() {
           return !searchTerm || hay.includes(searchTerm.toLowerCase());
         }).map(q => {
           const c = db.customers.find(x => x.id === q.custId);
+          const totalQ = calcQuote(q).total;
+          const paidQ = Number(q.paidAmount || 0);
           return `
             <div class="list-row">
               <div>
                 <span class="badge">#${esc(q.num)}</span>
                 <b>${esc(c?.name || 'לקוח')}</b> — ${esc(q.title)}
-                <small>(${esc(q.date)})</small> • <b>${money(calcQuote(q).total)}</b>
-                ${q.locked ? `<span class="badge ok">✔ נחתם ונשמר (${esc(q.signedAt)})</span>` : `<span class="badge wait">ממתין לחתימה</span>`}
+                <small>(${esc(q.date)})</small> • <b>${money(totalQ)}</b>
+                ${q.locked ? `<span class="badge ok">✔ חתום (${esc(q.signedAt)})</span>` : `<span class="badge wait">ממתין לחתימה</span>`}
+                ${paidQ > 0 ? `<span class="badge ok">שולם ${money(paidQ)}</span>` : `<span class="badge">לא שולם</span>`}
               </div>
               <div class="row" style="margin:0">
-                <button data-editquote="${esc(q.id)}">ערוך</button>
-                <button onclick="openA4('${esc(q.id)}', true)">שלח / הורד PDF</button>
-                <a class="btn wa" href="${getWaHref(q)}" target="_blank" rel="noopener">WhatsApp</a>
+                <button data-editquote="${esc(q.id)}">ערוך / תשלום</button>
+                <button onclick="openPrintA4('${esc(q.id)}')">הדפסה</button>
+                <button class="wa" onclick="sendDocWhatsAppPdf('${esc(q.id)}')">WhatsApp PDF</button>
                 <button class="wood" data-tojob="${esc(q.id)}">העבר לייצור</button>
                 <button class="danger" data-delquote="${esc(q.id)}">מחק</button>
               </div>
@@ -910,9 +1081,9 @@ function render() {
         </div>
         <div class="row">
           <label>לוגו קבוע (מופיע בכותרת וכסימן מים ב-A4): <input type="file" id="bLogo" accept="image/*"></label>
-          ${db.biz.logo ? `<img src="${esc(db.biz.logo)}" alt="לוגו שמור" style="height:46px;border-radius:8px;border:1px solid var(--line);background:#fff;padding:2px">` : ''}
+          <img src="${esc(activeLogoUrl())}" alt="לוגו שמור" style="height:46px;border-radius:8px;border:1px solid var(--line);background:#fff;padding:2px">
           <button class="main" data-act="saveBiz">שמור הגדרות</button>
-          ${db.biz.logo ? `<button class="danger" data-act="clearLogo">הסר לוגו שמור</button>` : ''}
+          ${getSavedLogo() ? `<button class="danger" data-act="clearLogo">אפס לוגו שמור</button>` : ''}
         </div>
       </div>
 
@@ -939,7 +1110,6 @@ function render() {
   $('view').innerHTML = html;
 }
 
-// חלון חתימה ייעודי ללקוח — ננעל ונסגר למסך תודה בלבד מיד אחרי חתימה אחת
 function renderClientSignScreen(qId, tok) {
   const q = db.quotes.find(x => x.id === qId);
   $('pageTitle').textContent = db.biz.name || 'Wood Art Karem';
@@ -1023,87 +1193,6 @@ function renderClientSignScreen(qId, tok) {
   };
 }
 
-window.openA4 = function(qId, autoPrint = false) {
-  const q = (draftQuote && draftQuote.id === qId) ? draftQuote : db.quotes.find(x => x.id === qId);
-  if (!q) return;
-  const c = db.customers.find(x => x.id === q.custId);
-  const t = calcQuote(q);
-  const logo = db.biz.logo || getSavedLogo();
-
-  $('a4-modal').style.display = 'block';
-  $('a4-modal').innerHTML = `
-    <div class="a4-bar">
-      <button class="main" onclick="window.print()">הורד / הדפס PDF (A4)</button>
-      <button onclick="document.getElementById('a4-modal').style.display='none'">סגור</button>
-    </div>
-    <div class="a4-page">
-      ${logo ? `<img class="a4-wm" src="${esc(logo)}" alt="">` : ''}
-      <div class="a4-body">
-        <div class="a4-top">
-          <div style="display:flex;align-items:center;gap:12px">
-            ${logo ? `<img class="a4-logo" src="${esc(logo)}" alt="Logo">` : ''}
-            <div>
-              <div style="font-size:22px;font-weight:700">${esc(db.biz.name)}</div>
-              <div style="font-size:13px;color:#444">${[db.biz.phone ? 'טלפון: ' + db.biz.phone : '', db.biz.taxId ? 'ע.מ/ח.פ: ' + db.biz.taxId : ''].filter(Boolean).join(' | ')}</div>
-            </div>
-          </div>
-          <div style="text-align:left">
-            <div style="font-size:20px;font-weight:700;color:#1e563f">${q.locked ? 'אישור עסקה / קבלה' : 'הצעת מחיר'}</div>
-            <div style="font-size:13px"><b>מס׳ מסמך:</b> ${esc(q.num)}</div>
-            <div style="font-size:13px"><b>תאריך:</b> ${esc(q.date)}</div>
-          </div>
-        </div>
-
-        <div style="background:#f8f6f0;border:1px solid #ddd;border-radius:6px;padding:10px;margin-bottom:14px">
-          <div><b>לכבוד:</b> ${esc(c?.name || 'לקוח')} ${c?.phone ? '(' + esc(c.phone) + ')' : ''} ${c?.city ? '— ' + esc(c.city) : ''}</div>
-          <div style="margin-top:4px"><b>פרויקט:</b> ${esc(q.title)}</div>
-        </div>
-
-        <table class="a4-tbl">
-          <thead><tr><th>#</th><th>פירוט מפרט ועבודה</th><th style="width:70px">כמות</th><th style="width:105px">מחיר יח׳</th><th style="width:115px">סה״כ</th></tr></thead>
-          <tbody>
-            ${q.items.map((it, i) => `
-              <tr>
-                <td>${i + 1}</td>
-                <td>${esc(it.name)}</td>
-                <td>${esc(it.qty)}</td>
-                <td>${money(it.price)}</td>
-                <td>${money((+it.qty||0)*(+it.price||0))}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-
-        <div style="display:flex;justify-content:flex-end">
-          <div style="min-width:230px;border:1px solid #ccc;border-radius:6px;padding:10px;background:rgba(255,255,255,.92)">
-            ${q.vat ? `
-              <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>לפני מע״מ:</span><b>${money(t.sub)}</b></div>
-              <div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>מע״מ (${t.rate}%):</span><b>${money(t.vat)}</b></div>
-            ` : ''}
-            <div style="display:flex;justify-content:space-between;font-size:18px;border-top:1px solid #ccc;padding-top:6px"><span>סה״כ לתשלום:</span><b>${money(t.total)}</b></div>
-          </div>
-        </div>
-
-        ${q.notes ? `<div style="margin-top:14px;font-size:13px"><b>תנאים והערות:</b> ${esc(q.notes)}</div>` : ''}
-
-        <div style="margin-top:28px;border-top:1px solid #ccc;padding-top:12px;display:flex;justify-content:space-between;align-items:flex-end">
-          <div style="font-size:13px;color:#444">בברכה, ${esc(db.biz.name)}</div>
-          <div style="text-align:center;min-width:200px">
-            ${q.sig ? `
-              <img src="${q.sig}" style="max-height:68px;max-width:190px;display:block;margin:0 auto">
-              <div style="font-size:12px;border-top:1px solid #666;padding-top:3px">חתימת הלקוח: ${esc(q.signerName)} (${esc(q.signedAt)})</div>
-            ` : `<div style="font-size:12px;border-top:1px solid #666;padding-top:3px;margin-top:34px">חתימת הלקוח לאישור</div>`}
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  if (autoPrint) {
-    setTimeout(() => { window.print(); }, 180);
-  }
-};
-
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (t.id === 'qCust') draftQuote.custId = t.value;
@@ -1111,6 +1200,21 @@ document.addEventListener('input', e => {
   else if (t.id === 'qModel') draftQuote.model3d = t.value;
   else if (t.id === 'qNotes') draftQuote.notes = t.value;
   else if (t.id === 'qVat') { draftQuote.vat = t.checked; render(); }
+  else if (t.id === 'qPaidStatus') {
+    draftQuote.paidStatus = t.value;
+    const total = calcQuote(draftQuote).total;
+    if (t.value === 'paid') draftQuote.paidAmount = total;
+    else if (t.value === 'unpaid') draftQuote.paidAmount = 0;
+    render();
+  }
+  else if (t.id === 'qPaidAmt') {
+    draftQuote.paidAmount = Math.max(0, Number(t.value || 0));
+    const total = calcQuote(draftQuote).total;
+    if (draftQuote.paidAmount <= 0) draftQuote.paidStatus = 'unpaid';
+    else if (draftQuote.paidAmount >= total) draftQuote.paidStatus = 'paid';
+    else draftQuote.paidStatus = 'partial';
+    render();
+  }
   else if (t.id === 'qSearch') {
     searchTerm = t.value;
     const pos = t.selectionStart;
@@ -1168,8 +1272,9 @@ document.addEventListener('click', async e => {
       const idx = db.quotes.findIndex(x => x.id === draftQuote.id);
       if (idx > -1) db.quotes[idx] = JSON.parse(JSON.stringify(draftQuote));
     }
+    syncQuotePaymentToLedger(draftQuote);
     saveState();
-    toast('העסקה נשמרה בהצלחה');
+    toast('העסקה והתשלום נשמרו בהצלחה');
     render();
   }
   else if (d.editquote) {
@@ -1182,6 +1287,7 @@ document.addEventListener('click', async e => {
   }
   else if (d.delquote) {
     db.quotes = db.quotes.filter(x => x.id !== d.delquote);
+    db.ledger = db.ledger.filter(r => r.quoteId !== d.delquote);
     if (draftQuote && draftQuote.id === d.delquote) {
       draftQuote = null;
     }
@@ -1269,6 +1375,7 @@ document.addEventListener('click', async e => {
     if (!desc || amount <= 0) { toast('מלא פירוט וסכום חיובי'); return; }
     db.ledger.push({
       id: uid('l'),
+      quoteId: '',
       type: $('fType').value,
       cat: $('fCat').value,
       desc,
@@ -1305,7 +1412,7 @@ document.addEventListener('click', async e => {
     db.biz.logo = '';
     setSavedLogo('');
     saveState();
-    toast('הלוגו הקבוע הוסר');
+    toast('הלוגו השמור אופס לברירת המחדל');
     render();
   }
   else if (d.act === 'saveBiz') {
