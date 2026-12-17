@@ -360,7 +360,7 @@ canvas{
 <div class="shell" id="appShell">
   <aside>
     <div class="brand">
-      <img src="./logo.jpg" alt="Wood Art Karem">
+      <img class="wak-logo" src="./logo.jpg" alt="Wood Art Karem">
       <div>
         <div class="brand-name" id="sideBizName">Wood Art Karem</div>
         <div class="brand-sub">נגרות בוטיק ומטבחים • Firebase</div>
@@ -371,7 +371,7 @@ canvas{
   <main>
     <div class="topbar">
       <div class="top-title-wrap">
-        <img class="top-logo" src="./logo.jpg" alt="Logo">
+        <img class="top-logo wak-logo" src="./logo.jpg" alt="Logo">
         <div>
           <h1 id="pageTitle">חדר בקרה</h1>
           <small id="pageSub">סיכום כרטסות לקוחות, הכנסות, הזמנות וחובות</small>
@@ -407,13 +407,21 @@ const app = initializeApp(firebaseConfig);
 const firestoreDb = getFirestore(app);
 const cloudDocRef = doc(firestoreDb, "wak_erp_v6", "main");
 
-const STORAGE_KEY = 'wak_studio_erp_v15_cache';
-const LOGO_SRC = './logo.jpg';
+const STORAGE_KEY = 'wak_studio_erp_v17_cache';
+const FALLBACK_LOGO_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">' +
+  '<rect width="120" height="120" rx="16" fill="#17211c"/>' +
+  '<rect x="6" y="6" width="108" height="108" rx="12" fill="none" stroke="#a46b39" stroke-width="3"/>' +
+  '<text x="60" y="56" text-anchor="middle" fill="#e9edea" font-family="Arial,sans-serif" font-size="18" font-weight="bold">WOOD ART</text>' +
+  '<text x="60" y="80" text-anchor="middle" fill="#c9b299" font-family="Arial,sans-serif" font-size="14">KAREM</text>' +
+  '</svg>'
+);
+
 const genToken = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 const todayStr = () => new Date().toLocaleDateString('he-IL');
 
 const defaultData = {
-  biz: { name: 'Wood Art Karem', phone: '050-0000000', vatRate: 18 },
+  biz: { name: 'Wood Art Karem', phone: '050-0000000', vatRate: 18, logoData: '' },
   customers: [
     { id: 'c1', custNum: '101', name: 'קארם', phone: '0547707373', city: 'כסרא' }
   ],
@@ -427,6 +435,30 @@ const defaultData = {
   payments: [],
   orders: []
 };
+
+function getLogoSrc() {
+  if (db?.biz?.logoData && String(db.biz.logoData).startsWith('data:image/')) {
+    return db.biz.logoData;
+  }
+  return './logo.jpg';
+}
+
+function applyLogosToDom() {
+  const src = getLogoSrc();
+  document.querySelectorAll('img.wak-logo').forEach(img => {
+    img.onerror = () => {
+      if (src !== './logo.jpg') {
+        img.onerror = () => { img.src = FALLBACK_LOGO_SVG; };
+        img.src = './logo.jpg';
+      } else {
+        img.src = FALLBACK_LOGO_SVG;
+      }
+    };
+    if (img.getAttribute('src') !== src) {
+      img.setAttribute('src', src);
+    }
+  });
+}
 
 function parseMonthKey(dateStr) {
   const parts = String(dateStr || '').split(/[./-]/).map(s => s.trim());
@@ -450,8 +482,11 @@ function normalizeData(parsed) {
     ? parsed.orders
     : (Array.isArray(parsed.expenses) ? parsed.expenses : []);
 
+  const mergedBiz = Object.assign({}, base.biz, parsed.biz || {});
+  if (!mergedBiz.logoData && base.biz.logoData) mergedBiz.logoData = base.biz.logoData;
+
   return {
-    biz: Object.assign({}, base.biz, parsed.biz || {}),
+    biz: mergedBiz,
     customers,
     catalog: Array.isArray(parsed.catalog) ? parsed.catalog : base.catalog,
     quotes: (parsed.quotes || []).map(q => {
@@ -519,7 +554,7 @@ async function saveState() {
   } catch (err) {
     ignoreNextSnapshot = false;
     console.error('Firestore write error:', err);
-    toast('נשמר מקומית — בדוק הרשאות Firestore');
+    toast('נשמר מקומית — בדוק הרשאות Firestore או גודל קובץ');
   }
 }
 
@@ -527,7 +562,11 @@ async function initCloudSync() {
   try {
     const snap = await getDoc(cloudDocRef);
     if (snap.exists()) {
-      db = normalizeData(snap.data());
+      const cloudNormalized = normalizeData(snap.data());
+      if (!cloudNormalized.biz.logoData && db.biz?.logoData) {
+        cloudNormalized.biz.logoData = db.biz.logoData;
+      }
+      db = cloudNormalized;
       if (!selectedCustId || !db.customers.some(c => c.id === selectedCustId)) {
         selectedCustId = db.customers[0]?.id || '';
       }
@@ -546,7 +585,11 @@ async function initCloudSync() {
       return;
     }
     if (snap.exists()) {
-      db = normalizeData(snap.data());
+      const cloudNormalized = normalizeData(snap.data());
+      if (!cloudNormalized.biz.logoData && db.biz?.logoData) {
+        cloudNormalized.biz.logoData = db.biz.logoData;
+      }
+      db = cloudNormalized;
       if (!selectedCustId || !db.customers.some(c => c.id === selectedCustId)) {
         selectedCustId = db.customers[0]?.id || '';
       }
@@ -569,6 +612,39 @@ function toast(msg) {
   el.style.display = 'block';
   clearTimeout(window._tTimer);
   window._tTimer = setTimeout(() => { el.style.display = 'none'; }, 2500);
+}
+
+function compressLogoFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 360;
+        let w = img.width || 360;
+        let h = img.height || 360;
+        if (w > maxSide || h > maxSide) {
+          if (w >= h) {
+            h = Math.round(h * (maxSide / w));
+            w = maxSide;
+          } else {
+            w = Math.round(w * (maxSide / h));
+            h = maxSide;
+          }
+        }
+        const cvs = document.createElement('canvas');
+        cvs.width = w;
+        cvs.height = h;
+        const ctx = cvs.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(cvs.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }
 
 function calcQuote(q) {
@@ -647,6 +723,7 @@ window.openCustomerHistoryPrint = function(custId) {
   const c = db.customers.find(x => x.id === custId);
   if (!c) return;
   const st = getCustomerSummary(custId);
+  const logoSrc = getLogoSrc();
 
   $('a4-modal').style.display = 'block';
   $('a4-modal').innerHTML = `
@@ -655,11 +732,11 @@ window.openCustomerHistoryPrint = function(custId) {
       <button onclick="document.getElementById('a4-modal').style.display='none'">סגור</button>
     </div>
     <div class="a4-page">
-      <img class="a4-wm" src="${LOGO_SRC}" alt="">
+      <img class="a4-wm" src="${esc(logoSrc)}" alt="">
       <div class="a4-body">
         <div class="a4-top">
           <div style="display:flex;align-items:center;gap:12px">
-            <img class="a4-logo" src="${LOGO_SRC}" alt="Logo">
+            <img class="a4-logo" src="${esc(logoSrc)}" alt="Logo">
             <div>
               <div style="font-size:22px;font-weight:700">${esc(db.biz.name)}</div>
               <div style="font-size:13px;color:#444">${esc(db.biz.phone || '')}</div>
@@ -740,6 +817,7 @@ window.openOrderDoc = function(ordId) {
   if (!r) return;
   const c = db.customers.find(x => x.id === r.custId);
   const st = getCustomerSummary(r.custId);
+  const logoSrc = getLogoSrc();
 
   $('a4-modal').style.display = 'block';
   $('a4-modal').innerHTML = `
@@ -748,11 +826,11 @@ window.openOrderDoc = function(ordId) {
       <button onclick="document.getElementById('a4-modal').style.display='none'">סגור</button>
     </div>
     <div class="a4-page">
-      <img class="a4-wm" src="${LOGO_SRC}" alt="">
+      <img class="a4-wm" src="${esc(logoSrc)}" alt="">
       <div class="a4-body">
         <div class="a4-top">
           <div style="display:flex;align-items:center;gap:12px">
-            <img class="a4-logo" src="${LOGO_SRC}" alt="Logo">
+            <img class="a4-logo" src="${esc(logoSrc)}" alt="Logo">
             <div>
               <div style="font-size:22px;font-weight:700">${esc(db.biz.name)}</div>
               <div style="font-size:13px;color:#444">${esc(db.biz.phone || '')}</div>
@@ -803,6 +881,7 @@ window.openPaymentReceipt = function(payId) {
   const c = db.customers.find(x => x.id === p.custId);
   const q = db.quotes.find(x => x.id === p.quoteId);
   const st = getCustomerSummary(p.custId);
+  const logoSrc = getLogoSrc();
 
   $('a4-modal').style.display = 'block';
   $('a4-modal').innerHTML = `
@@ -811,11 +890,11 @@ window.openPaymentReceipt = function(payId) {
       <button onclick="document.getElementById('a4-modal').style.display='none'">סגור</button>
     </div>
     <div class="a4-page">
-      <img class="a4-wm" src="${LOGO_SRC}" alt="">
+      <img class="a4-wm" src="${esc(logoSrc)}" alt="">
       <div class="a4-body">
         <div class="a4-top">
           <div style="display:flex;align-items:center;gap:12px">
-            <img class="a4-logo" src="${LOGO_SRC}" alt="Logo">
+            <img class="a4-logo" src="${esc(logoSrc)}" alt="Logo">
             <div>
               <div style="font-size:22px;font-weight:700">${esc(db.biz.name)}</div>
               <div style="font-size:13px;color:#444">${esc(db.biz.phone || '')}</div>
@@ -863,6 +942,7 @@ window.openPrintDoc = function(qId) {
   const c = db.customers.find(x => x.id === q.custId);
   const st = getCustomerSummary(q.custId);
   const t = calcQuote(q);
+  const logoSrc = getLogoSrc();
 
   $('a4-modal').style.display = 'block';
   $('a4-modal').innerHTML = `
@@ -871,11 +951,11 @@ window.openPrintDoc = function(qId) {
       <button onclick="document.getElementById('a4-modal').style.display='none'">סגור</button>
     </div>
     <div class="a4-page">
-      <img class="a4-wm" src="${LOGO_SRC}" alt="">
+      <img class="a4-wm" src="${esc(logoSrc)}" alt="">
       <div class="a4-body">
         <div class="a4-top">
           <div style="display:flex;align-items:center;gap:12px">
-            <img class="a4-logo" src="${LOGO_SRC}" alt="Logo">
+            <img class="a4-logo" src="${esc(logoSrc)}" alt="Logo">
             <div>
               <div style="font-size:22px;font-weight:700">${esc(db.biz.name)}</div>
               <div style="font-size:13px;color:#444">${esc(db.biz.phone || '')}</div>
@@ -973,6 +1053,7 @@ function render() {
   if (clientSignModeId) {
     shell.classList.add('client-only');
     renderClientSignScreen(clientSignModeId, clientSignToken);
+    applyLogosToDom();
     return;
   }
   shell.classList.remove('client-only');
@@ -989,7 +1070,7 @@ function render() {
     customers: ['כרטסות לקוחות', 'ניהול כרטסת לקוח, תשלומים, חובות, הזמנות והדפסת היסטוריה'],
     orders: ['הזמנות', 'רשימת מוצרים, כמות וחישוב לפי כמויות, סינון והזמנות'],
     quotes: ['הצעות ועסקאות', 'תיאור עבודה ומחיר, חישוב / ביטול מע״מ, ביצוע והדפסה'],
-    settings: ['מחירון ופרטי עסק', 'פרטי העסק ורשימת מוצרים / מחירון קבוע']
+    settings: ['מחירון ופרטי עסק', 'פרטי העסק, לוגו ב-Firebase ורשימת מוצרים / מחירון קבוע']
   };
   $('pageTitle').textContent = titles[activeTab][0];
   $('pageSub').textContent = titles[activeTab][1];
@@ -1304,14 +1385,27 @@ function render() {
       </div>
     `;
   } else if (activeTab === 'settings') {
+    const hasCloudLogo = Boolean(db.biz?.logoData);
     html = `
       <div class="card">
-        <h2>פרטי העסק</h2>
+        <h2>פרטי העסק ולוגו ב-Firebase</h2>
         <div class="row">
           <input id="bName" class="grow" value="${esc(db.biz.name)}" placeholder="שם העסק">
           <input id="bPhone" class="grow" value="${esc(db.biz.phone)}" placeholder="טלפון">
           <input id="bVat" class="num" type="number" step="any" value="${esc(db.biz.vatRate)}" placeholder="מע״מ %">
           <button class="main" data-act="saveBiz">שמור פרטים</button>
+        </div>
+        <div class="sub-panel">
+          <b>לוגו העסק ב-Firebase:</b>
+          <div class="row" style="margin-top:8px;margin-bottom:0">
+            <img class="wak-logo" src="${esc(getLogoSrc())}" alt="Logo Preview" style="width:54px;height:54px;border-radius:8px;object-fit:cover;border:1px solid var(--wood)">
+            <input id="logoFileInp" type="file" accept="image/*" class="grow">
+            <button type="button" class="wood" data-act="uploadLogo">העלה לוגו ל-Firebase</button>
+            ${hasCloudLogo ? `<button type="button" class="danger" data-act="removeLogo">מחק לוגו מ-Firebase</button>` : ''}
+          </div>
+          <small style="display:block;color:var(--mute);margin-top:6px">
+            סטטוס: ${hasCloudLogo ? 'לוגו שמור בענן (Firebase) ונטען אוטומטית בכל מסך והדפסה' : 'כרגע נטען מ-./logo.jpg (אפשר להעלות ישירות ל-Firebase)'}
+          </small>
         </div>
       </div>
 
@@ -1336,6 +1430,7 @@ function render() {
   }
 
   $('view').innerHTML = html;
+  applyLogosToDom();
 }
 
 function refreshQuoteLiveTotals() {
@@ -1460,7 +1555,7 @@ document.addEventListener('change', e => {
   if (t.id === 'qGoToWork') draftQuote.goToWork = (t.value === 'yes');
 });
 
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   const jumpEl = e.target.closest('[data-jumporder]');
   if (jumpEl) {
     const ordId = jumpEl.dataset.jumporder;
@@ -1637,12 +1732,35 @@ document.addEventListener('click', e => {
     saveState(); render();
   }
   else if (d.act === 'saveBiz') {
-    db.biz = {
+    db.biz = Object.assign({}, db.biz, {
       name: $('bName')?.value.trim() || 'Wood Art Karem',
       phone: $('bPhone')?.value.trim() || '',
       vatRate: Number($('bVat')?.value ?? 18)
-    };
+    });
     saveState(); toast('פרטי העסק נשמרו ב-Firebase'); render();
+  }
+  else if (d.act === 'uploadLogo') {
+    const file = $('logoFileInp')?.files?.[0];
+    if (!file) { toast('בחר קובץ תמונה של הלוגו קודם'); return; }
+    try {
+      toast('מעלה לוגו ל-Firebase...');
+      const compressedDataUrl = await compressLogoFile(file);
+      db.biz.logoData = compressedDataUrl;
+      await saveState();
+      applyLogosToDom();
+      render();
+      toast('הלוגו נשמר ב-Firebase ומופיע בכל המסכים');
+    } catch (err) {
+      console.error('Logo upload failed:', err);
+      toast('שגיאה בטעינת קובץ הלוגו');
+    }
+  }
+  else if (d.act === 'removeLogo') {
+    db.biz.logoData = '';
+    await saveState();
+    applyLogosToDom();
+    render();
+    toast('הלוגו הוסר מ-Firebase');
   }
 });
 
