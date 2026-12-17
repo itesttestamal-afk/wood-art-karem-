@@ -219,11 +219,11 @@ button.danger:hover{border-color:var(--bad);background:rgba(198,40,40,.06)}
   align-items:center;
   flex-wrap:wrap;
   gap:10px;
-  padding:9px 12px;
+  padding:10px 12px;
   border:1px solid var(--line);
   border-radius:8px;
   background:var(--surface-alt);
-  margin-top:6px;
+  margin-top:8px;
 }
 .list-row.jump-row{
   cursor:pointer;
@@ -236,6 +236,14 @@ button.danger:hover{border-color:var(--bad);background:rgba(198,40,40,.06)}
 .list-row.highlighted{
   border-color:var(--acc);
   background:rgba(30,86,63,.07);
+}
+.ord-items-mini{
+  margin-top:6px;
+  padding:6px 10px;
+  background:#fff;
+  border:1px dashed var(--line);
+  border-radius:7px;
+  font-size:.86rem;
 }
 .link-chip{
   background:var(--surface-alt);
@@ -407,7 +415,7 @@ const app = initializeApp(firebaseConfig);
 const firestoreDb = getFirestore(app);
 const cloudDocRef = doc(firestoreDb, "wak_erp_v6", "main");
 
-const STORAGE_KEY = 'wak_studio_erp_v17_cache';
+const STORAGE_KEY = 'wak_studio_erp_v18_cache';
 const FALLBACK_LOGO_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">' +
   '<rect width="120" height="120" rx="16" fill="#17211c"/>' +
@@ -471,12 +479,62 @@ function parseMonthKey(dateStr) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function calcOrderItemsTotal(items) {
+  return (items || []).reduce((s, it) => s + (Number(it.qty || 0) * Number(it.unitPrice || 0)), 0);
+}
+
+function calcOrderQtySum(items) {
+  return (items || []).reduce((s, it) => s + Number(it.qty || 0), 0);
+}
+
+function normalizeSingleOrder(r, idx, fallbackCustId) {
+  let items = [];
+  if (Array.isArray(r.items) && r.items.length) {
+    items = r.items.map(it => {
+      const qty = Number(it.qty || 1);
+      const unitPrice = Number(it.unitPrice ?? it.price ?? 0);
+      return {
+        code: it.code || '',
+        desc: it.desc || it.name || '',
+        qty,
+        unitPrice
+      };
+    });
+  } else {
+    const qty = Number(r.qty || 1);
+    const amount = Number(r.amount || 0);
+    const unitPrice = Number(r.unitPrice ?? (qty > 0 ? amount / qty : amount));
+    items = [{
+      code: r.prodCode || '',
+      desc: r.desc || '',
+      qty,
+      unitPrice
+    }];
+  }
+
+  const totalAmount = Number(r.amount) > 0 && (!Array.isArray(r.items) || !r.items.length)
+    ? Number(r.amount)
+    : calcOrderItemsTotal(items);
+
+  return {
+    id: r.id || ('ord_' + idx),
+    custId: r.custId || fallbackCustId,
+    orderNum: String(r.orderNum || (2001 + idx)),
+    date: r.date || todayStr(),
+    monthKey: r.monthKey || parseMonthKey(r.date),
+    note: r.note || '',
+    items,
+    amount: totalAmount
+  };
+}
+
 function normalizeData(parsed) {
   const base = JSON.parse(JSON.stringify(defaultData));
   if (!parsed || typeof parsed !== 'object') return base;
   const customers = Array.isArray(parsed.customers) && parsed.customers.length
     ? parsed.customers.map((c, idx) => ({ ...c, custNum: String(c.custNum || (101 + idx)) }))
     : base.customers;
+  const fallbackCustId = customers[0]?.id || 'c1';
 
   const rawOrders = Array.isArray(parsed.orders)
     ? parsed.orders
@@ -493,7 +551,7 @@ function normalizeData(parsed) {
       const isLocked = Boolean(q.locked || q.sig);
       return {
         ...q,
-        custId: q.custId || (customers[0]?.id || 'c1'),
+        custId: q.custId || fallbackCustId,
         goToWork: q.goToWork !== undefined ? Boolean(q.goToWork) : true,
         vat: Boolean(q.vat),
         locked: isLocked,
@@ -501,29 +559,14 @@ function normalizeData(parsed) {
       };
     }),
     payments: Array.isArray(parsed.payments) ? parsed.payments : [],
-    orders: rawOrders.map((r, idx) => {
-      const qty = Number(r.qty || 1);
-      const unitPrice = Number(r.unitPrice ?? r.amount ?? 0);
-      const amount = Number(r.amount || (qty * unitPrice));
-      return {
-        id: r.id || ('ord_' + idx),
-        custId: r.custId || (customers[0]?.id || 'c1'),
-        orderNum: String(r.orderNum || (2001 + idx)),
-        prodCode: r.prodCode || '',
-        desc: r.desc || '',
-        qty,
-        unitPrice,
-        amount,
-        date: r.date || todayStr(),
-        monthKey: r.monthKey || parseMonthKey(r.date)
-      };
-    })
+    orders: rawOrders.map((r, idx) => normalizeSingleOrder(r, idx, fallbackCustId))
   };
 }
 
 let db = loadLocalCache();
 let activeTab = 'dashboard';
 let draftQuote = null;
+let draftOrder = null;
 const urlParams = new URLSearchParams(location.search);
 let clientSignModeId = urlParams.get('sign') || '';
 let clientSignToken = urlParams.get('t') || '';
@@ -537,6 +580,17 @@ let orderFilters = {
   custNum: '',
   highlightId: ''
 };
+
+function makeEmptyDraftOrder(custId) {
+  return {
+    id: '',
+    orderNum: String(2001 + db.orders.length),
+    custId: custId || selectedCustId || db.customers[0]?.id || '',
+    date: todayStr(),
+    note: '',
+    items: [{ code: '', desc: '', qty: 1, unitPrice: 0 }]
+  };
+}
 
 function loadLocalCache() {
   try {
@@ -660,12 +714,25 @@ function getQuotePaid(quoteId) {
     .reduce((s, p) => s + Number(p.amount || 0), 0);
 }
 
+function getOrderTotal(r) {
+  if (Array.isArray(r.items) && r.items.length) {
+    return calcOrderItemsTotal(r.items);
+  }
+  return Number(r.amount || 0);
+}
+
+function getOrderItemsSummaryText(r) {
+  const items = Array.isArray(r.items) ? r.items : [];
+  if (!items.length) return r.desc || '';
+  return items.map(it => `${it.desc || 'פריט'} (×${it.qty || 1})`).join(' • ');
+}
+
 function getCustomerSummary(custId) {
   const deals = db.quotes.filter(q => q.custId === custId);
   const dealsTotal = deals.reduce((s, q) => s + calcQuote(q).total, 0);
 
   const custOrders = db.orders.filter(r => r.custId === custId);
-  const ordersTotal = custOrders.reduce((s, r) => s + Number(r.amount || 0), 0);
+  const ordersTotal = custOrders.reduce((s, r) => s + getOrderTotal(r), 0);
 
   const custPayments = db.payments.filter(p => p.custId === custId);
   const paidAmount = custPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
@@ -706,8 +773,15 @@ function getWaUrlForOrder(ordId) {
   const r = db.orders.find(x => x.id === ordId);
   if (!r) return 'https://wa.me/';
   const c = db.customers.find(x => x.id === r.custId);
-  const st = getCustomerSummary(r.custId);
-  const text = `שלום ${c ? c.name : 'לקוח'},\nהזמנה #${r.orderNum} מ-${db.biz.name}\nתאריך: ${r.date}\nפירוט: ${r.desc}\nכמות: ${r.qty || 1}\nסכום הזמנה: ${money(r.amount)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
+  const items = Array.isArray(r.items) && r.items.length
+    ? r.items
+    : [{ desc: r.desc || 'פריט', qty: r.qty || 1, unitPrice: r.unitPrice || r.amount || 0 }];
+  const linesText = items.map((it, i) => {
+    const lineTot = Number(it.qty || 0) * Number(it.unitPrice || 0);
+    return `${i + 1}. ${it.desc || 'פריט'} — כמות: ${it.qty || 1} × ${money(it.unitPrice || 0)} = ${money(lineTot)}`;
+  }).join('\n');
+  const total = getOrderTotal(r);
+  const text = `הזמנה מס׳ #${r.orderNum} — ${db.biz.name}\nלקוח: ${c ? c.name : 'לקוח'} (מס׳ ${c?.custNum || ''})\nתאריך: ${r.date}\n\nפירוט פריטי ההזמנה:\n${linesText}${r.note ? `\nהערות: ${r.note}` : ''}\n\nסה״כ הזמנה #${r.orderNum}: ${money(total)}`;
   return getWaUrlForCustomer(r.custId, text);
 }
 
@@ -785,15 +859,15 @@ window.openCustomerHistoryPrint = function(custId) {
 
         <h3 style="margin:14px 0 6px">הזמנות</h3>
         <table class="a4-tbl">
-          <thead><tr><th>מס׳ הזמנה</th><th>תאריך</th><th>פירוט</th><th>כמות</th><th>סכום</th></tr></thead>
+          <thead><tr><th>מס׳ הזמנה</th><th>תאריך</th><th>פריטים בהזמנה</th><th>כמות כוללת</th><th>סכום</th></tr></thead>
           <tbody>
             ${st.custOrders.length ? st.custOrders.map(r => `
               <tr>
                 <td>#${esc(r.orderNum)}</td>
                 <td>${esc(r.date)}</td>
-                <td>${esc(r.desc)}</td>
-                <td>${esc(r.qty || 1)}</td>
-                <td><b>${money(r.amount)}</b></td>
+                <td>${esc(getOrderItemsSummaryText(r))}</td>
+                <td>${esc(calcOrderQtySum(r.items || [{qty: r.qty || 1}]))}</td>
+                <td><b>${money(getOrderTotal(r))}</b></td>
               </tr>
             `).join('') : '<tr><td colspan="5">אין הזמנות רשומות</td></tr>'}
           </tbody>
@@ -816,8 +890,11 @@ window.openOrderDoc = function(ordId) {
   const r = db.orders.find(x => x.id === ordId);
   if (!r) return;
   const c = db.customers.find(x => x.id === r.custId);
-  const st = getCustomerSummary(r.custId);
   const logoSrc = getLogoSrc();
+  const items = Array.isArray(r.items) && r.items.length
+    ? r.items
+    : [{ desc: r.desc || 'פריט', qty: r.qty || 1, unitPrice: r.unitPrice || r.amount || 0 }];
+  const total = getOrderTotal(r);
 
   $('a4-modal').style.display = 'block';
   $('a4-modal').innerHTML = `
@@ -837,36 +914,40 @@ window.openOrderDoc = function(ordId) {
             </div>
           </div>
           <div style="text-align:left">
-            <div style="font-size:21px;font-weight:700;color:#a46b39">הזמנה</div>
-            <div><b>מס׳ הזמנה:</b> ${esc(r.orderNum)}</div>
+            <div style="font-size:21px;font-weight:700;color:#a46b39">הזמנה לסוכן / ספק</div>
+            <div><b>מס׳ הזמנה:</b> #${esc(r.orderNum)}</div>
             <div><b>תאריך:</b> ${esc(r.date)}</div>
           </div>
         </div>
 
         <div style="background:#f8f6f0;border:1px solid #ddd;border-radius:6px;padding:12px;margin-bottom:14px">
           <div><b>לקוח:</b> ${esc(c?.name || '')} • <b>מס׳ לקוח:</b> ${esc(c?.custNum || '')} ${c?.phone ? '• ' + esc(c.phone) : ''}</div>
+          ${r.note ? `<div style="margin-top:4px"><b>הערות להזמנה:</b> ${esc(r.note)}</div>` : ''}
         </div>
 
         <table class="a4-tbl">
-          <thead><tr><th>מס׳ הזמנה</th><th>תאריך</th><th>פירוט</th><th>כמות</th><th>מחיר יחידה</th><th>סה״כ</th></tr></thead>
+          <thead><tr><th>#</th><th>מוצר / פירוט</th><th>כמות</th><th>מחיר יחידה</th><th>סה״כ שורה</th></tr></thead>
           <tbody>
-            <tr>
-              <td>#${esc(r.orderNum)}</td>
-              <td>${esc(r.date)}</td>
-              <td>${esc(r.desc)}</td>
-              <td>${esc(r.qty || 1)}</td>
-              <td>${money(r.unitPrice || r.amount)}</td>
-              <td><b>${money(r.amount)}</b></td>
-            </tr>
+            ${items.map((it, idx) => {
+              const rowTot = Number(it.qty || 0) * Number(it.unitPrice || 0);
+              return `
+                <tr>
+                  <td>${idx + 1}</td>
+                  <td>${esc(it.desc || 'פריט')}</td>
+                  <td>${esc(it.qty || 1)}</td>
+                  <td>${money(it.unitPrice || 0)}</td>
+                  <td><b>${money(rowTot)}</b></td>
+                </tr>
+              `;
+            }).join('')}
           </tbody>
         </table>
 
         <div style="display:flex;justify-content:flex-end">
           <div style="min-width:270px;border:1px solid #ccc;border-radius:6px;padding:12px;background:rgba(255,255,255,.94)">
-            <div>סה״כ עסקאות: <b>${money(st.dealsTotal)}</b></div>
-            <div>שולם: <b>${money(st.paidAmount)}</b></div>
-            <div style="color:${st.debtLeft > 0 ? '#c62828' : '#1b7340'};margin-top:4px"><b>חוב שנשאר: ${money(st.debtLeft)}</b></div>
-            <div style="margin-top:4px">סה״כ הזמנות: <b>${money(st.ordersTotal)}</b></div>
+            <div>מספר פריטים בהזמנה: <b>${items.length}</b></div>
+            <div>כמות כוללת: <b>${calcOrderQtySum(items)}</b></div>
+            <div style="font-size:1.15rem;margin-top:6px">סה״כ הזמנה #${esc(r.orderNum)}: <b>${money(total)}</b></div>
           </div>
         </div>
       </div>
@@ -1032,6 +1113,16 @@ function getFilteredOrders() {
     .sort((a, b) => (b.id || '').localeCompare(a.id || ''));
 }
 
+function renderDraftOrderSummaryHtml(ord) {
+  const items = ord.items || [];
+  const total = calcOrderItemsTotal(items);
+  const qtySum = calcOrderQtySum(items);
+  return `
+    <small>מספר פריטים בהזמנה: <b>${items.length}</b> | כמות כוללת: <b>${qtySum}</b></small>
+    <div style="font-size:1.25rem;font-weight:700">סה״כ הזמנה #${esc(ord.orderNum)}: ${money(total)}</div>
+  `;
+}
+
 function renderQuoteTotalsHtml(q) {
   const calc = calcQuote(q);
   if (q.vat) {
@@ -1068,7 +1159,7 @@ function render() {
   const titles = {
     dashboard: ['חדר בקרה', 'עסקאות, תשלומים, חובות לקוחות, הזמנות ורווחים'],
     customers: ['כרטסות לקוחות', 'ניהול כרטסת לקוח, תשלומים, חובות, הזמנות והדפסת היסטוריה'],
-    orders: ['הזמנות', 'רשימת מוצרים, כמות וחישוב לפי כמויות, סינון והזמנות'],
+    orders: ['הזמנות', 'הזמנה אחת לפי מספר הזמנה עם ריבוי מוצרים, הדפסה ושליחה לסוכן'],
     quotes: ['הצעות ועסקאות', 'תיאור עבודה ומחיר, חישוב / ביטול מע״מ, ביצוע והדפסה'],
     settings: ['מחירון ופרטי עסק', 'פרטי העסק, לוגו ב-Firebase ורשימת מוצרים / מחירון קבוע']
   };
@@ -1229,20 +1320,23 @@ function render() {
               </div>
 
               <div class="sub-panel">
-                <b>הזמנות של ${esc(activeCust.name)} (לחץ על הזמנה למעבר ללשונית הזמנות):</b>
-                ${sortedOrders.map(r => `
-                  <div class="list-row jump-row" data-jumporder="${esc(r.id)}" data-jumpcust="${esc(activeCust.id)}">
-                    <div>
-                      <span class="badge wait">הזמנה #${esc(r.orderNum)}</span>
-                      <b>${esc(r.desc)}</b>
-                      <small>• כמות: <b>${esc(r.qty || 1)}</b> • תאריך: <b>${esc(r.date)}</b></small>
+                <b>הזמנות של ${esc(activeCust.name)} (לחץ על הזמנה לצפייה / שליחה לסוכן):</b>
+                ${sortedOrders.map(r => {
+                  const itemsCount = Array.isArray(r.items) && r.items.length ? r.items.length : 1;
+                  return `
+                    <div class="list-row jump-row" data-jumporder="${esc(r.id)}" data-jumpcust="${esc(activeCust.id)}">
+                      <div>
+                        <span class="badge wait">הזמנה #${esc(r.orderNum)}</span>
+                        <b>${itemsCount} פריטים</b>
+                        <small>• ${esc(getOrderItemsSummaryText(r))} • תאריך: <b>${esc(r.date)}</b></small>
+                      </div>
+                      <div class="row" style="margin:0">
+                        <b>${money(getOrderTotal(r))}</b>
+                        <button data-jumporder="${esc(r.id)}" data-jumpcust="${esc(activeCust.id)}">פתח הזמנה ←</button>
+                      </div>
                     </div>
-                    <div class="row" style="margin:0">
-                      <b>${money(r.amount)}</b>
-                      <button data-jumporder="${esc(r.id)}" data-jumpcust="${esc(activeCust.id)}">פתח בהזמנות ←</button>
-                    </div>
-                  </div>
-                `).join('') || '<div style="margin-top:6px"><small>אין הזמנות רשומות ללקוח זה.</small></div>'}
+                  `;
+                }).join('') || '<div style="margin-top:6px"><small>אין הזמנות רשומות ללקוח זה.</small></div>'}
               </div>
             </div>
           `;
@@ -1250,34 +1344,64 @@ function render() {
       </div>
     `;
   } else if (activeTab === 'orders') {
+    if (!draftOrder) {
+      draftOrder = makeEmptyDraftOrder(selectedCustId);
+    }
     const filtered = getFilteredOrders();
-    const filteredSum = filtered.reduce((s, r) => s + Number(r.amount || 0), 0);
+    const filteredSum = filtered.reduce((s, r) => s + getOrderTotal(r), 0);
 
     html = `
       <div class="card">
-        <h2>הזמנה חדשה (בחירת לקוח + מוצר + כמות, חישוב אוטומטי לפי כמויות)</h2>
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0">${draftOrder.id ? 'עריכת הזמנה #' + esc(draftOrder.orderNum) : 'הזמנה אחת (הוסף כמה מוצרים שתרצה ושלח לסוכן)'}</h2>
+          <button type="button" data-act="resetDraftOrder">+ הזמנה חדשה</button>
+        </div>
+
         <div class="row">
           <select id="ordCustSel" class="grow">
-            ${db.customers.map(c => `<option value="${esc(c.id)}" ${c.id === selectedCustId ? 'selected' : ''}>${esc(c.name)} (מס׳ לקוח ${esc(c.custNum || '')})</option>`).join('')}
+            ${db.customers.map(c => `<option value="${esc(c.id)}" ${c.id === draftOrder.custId ? 'selected' : ''}>${esc(c.name)} (מס׳ לקוח ${esc(c.custNum || '')})</option>`).join('')}
           </select>
-          <select id="ordProdSel" class="grow">
-            <option value="">בחר מוצר / פריט מהרשימה...</option>
-            ${db.catalog.map(p => `<option value="${esc(p.code)}">${esc(p.name)} (${money(p.price)})</option>`).join('')}
-          </select>
-          <input id="ordDateInp" class="num" value="${todayStr()}" placeholder="תאריך">
+          <input id="ordNumInp" class="num" value="${esc(draftOrder.orderNum)}" placeholder="מס׳ הזמנה">
+          <input id="ordDateInp" class="num" value="${esc(draftOrder.date)}" placeholder="תאריך">
+          <input id="ordNoteInp" class="grow" value="${esc(draftOrder.note || '')}" placeholder="הערות לסוכן (אופציונלי)">
         </div>
-        <div class="row">
-          <input id="ordDescInp" class="grow" placeholder="פירוט ההזמנה / מוצר">
-          <input id="ordQtyInp" class="num" type="number" min="0.1" step="any" value="1" placeholder="כמות">
-          <input id="ordUnitInp" class="num" type="number" min="0" step="any" placeholder="מחיר יחידה ₪">
-          <input id="ordAmtInp" class="num" type="number" min="0" step="any" placeholder="סה״כ הזמנה ₪">
-          <button class="main" data-act="addOrder">+ הוסף הזמנה</button>
+
+        <div class="sub-panel">
+          <b>מוצרים / פריטים בהזמנה #${esc(draftOrder.orderNum)}:</b>
+          ${draftOrder.items.map((it, idx) => {
+            const lineTot = Number(it.qty || 0) * Number(it.unitPrice || 0);
+            return `
+              <div class="row" style="margin-top:8px">
+                <select class="grow" data-ordprodidx="${idx}">
+                  <option value="">בחר מהמחירון או הקלד...</option>
+                  ${db.catalog.map(p => `<option value="${esc(p.code)}" ${p.code === it.code ? 'selected' : ''}>${esc(p.name)} (${money(p.price)})</option>`).join('')}
+                </select>
+                <input class="grow" placeholder="שם מוצר / תיאור" data-orditem="${idx}" data-f="desc" value="${esc(it.desc)}">
+                <input class="num" type="number" min="0.1" step="any" placeholder="כמות" data-orditem="${idx}" data-f="qty" value="${esc(it.qty)}">
+                <input class="num" type="number" min="0" step="any" placeholder="מחיר יחידה ₪" data-orditem="${idx}" data-f="unitPrice" value="${esc(it.unitPrice)}">
+                <span class="badge" data-ordlinetot="${idx}">${money(lineTot)}</span>
+                <button type="button" class="danger" data-delorditem="${idx}">✕</button>
+              </div>
+            `;
+          }).join('')}
+          <div class="row" style="margin-top:10px;margin-bottom:0">
+            <button type="button" class="wood" data-act="addOrdItem">+ הוסף מוצר להזמנה</button>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between;background:var(--surface-alt);padding:10px 12px;border-radius:9px;border:1px solid var(--line);margin-top:12px">
+          <div id="ordDraftSummaryBox">${renderDraftOrderSummaryHtml(draftOrder)}</div>
+          <div class="row" style="margin:0">
+            <button type="button" class="main" data-act="saveOrder">${draftOrder.id ? 'עדכן הזמנה' : 'שמור הזמנה'}</button>
+            ${draftOrder.id ? `<button type="button" onclick="openOrderDoc('${esc(draftOrder.id)}')">הדפסת הזמנה (PDF)</button>` : ''}
+            ${draftOrder.id ? `<a class="btn wa" href="${getWaUrlForOrder(draftOrder.id)}" target="_blank" rel="noopener">שלח הזמנה לסוכן ב-WhatsApp</a>` : ''}
+          </div>
         </div>
       </div>
 
       <div class="card">
         <div class="row" style="justify-content:space-between">
-          <h2 style="margin:0">סינון הזמנות (${filtered.length} תוצאות • סה״כ ${money(filteredSum)})</h2>
+          <h2 style="margin:0">סינון הזמנות (${filtered.length} הזמנות • סה״כ ${money(filteredSum)})</h2>
           <button data-act="clearOrderFilters">נקה סינון</button>
         </div>
         <div class="row">
@@ -1289,21 +1413,28 @@ function render() {
       </div>
 
       <div class="card">
-        <h2>כל ההזמנות</h2>
+        <h2>הזמנות שמורות (כל הזמנה בדף ובהודעה אחת לסוכן)</h2>
         ${filtered.map(r => {
           const isHi = orderFilters.highlightId && orderFilters.highlightId === r.id;
+          const items = Array.isArray(r.items) && r.items.length
+            ? r.items
+            : [{ desc: r.desc || 'פריט', qty: r.qty || 1, unitPrice: r.unitPrice || r.amount || 0 }];
+          const total = getOrderTotal(r);
+
           return `
             <div class="list-row ${isHi ? 'highlighted' : ''}">
-              <div>
+              <div style="flex:1 1 320px">
                 <span class="badge wait">הזמנה #${esc(r.orderNum)}</span>
-                <b>${esc(r.custName)}</b> <small>(מס׳ לקוח: <b>${esc(r.custNum)}</b>)</small>
-                <small style="display:block;margin-top:2px">
-                  תאריך: <b>${esc(r.date)}</b> • פירוט: <b>${esc(r.desc)}</b> • כמות: <b>${esc(r.qty || 1)}</b> • סכום: <b>${money(r.amount)}</b>
-                </small>
+                <b>${esc(r.custName)}</b> <small>(מס׳ לקוח: <b>${esc(r.custNum)}</b> • תאריך: <b>${esc(r.date)}</b>)</small>
+                <div class="ord-items-mini">
+                  ${items.map((it, i) => `<div>${i + 1}. <b>${esc(it.desc || 'פריט')}</b> — כמות: <b>${esc(it.qty || 1)}</b> × ${money(it.unitPrice || 0)} = <b>${money((+it.qty||0)*(+it.unitPrice||0))}</b></div>`).join('')}
+                </div>
+                <small style="display:block;margin-top:4px">סה״כ הזמנה: <b>${money(total)}</b>${r.note ? ' • הערה: ' + esc(r.note) : ''}</small>
               </div>
               <div class="row" style="margin:0">
+                <button data-editorder="${esc(r.id)}">ערוך הזמנה</button>
                 <button onclick="openOrderDoc('${esc(r.id)}')">הדפסה</button>
-                <a class="btn wa" href="${getWaUrlForOrder(r.id)}" target="_blank" rel="noopener">שליחה WhatsApp</a>
+                <a class="btn wa" href="${getWaUrlForOrder(r.id)}" target="_blank" rel="noopener">שליחה לסוכן WhatsApp</a>
                 <button class="danger" data-delorder="${esc(r.id)}">✕</button>
               </div>
             </div>
@@ -1433,18 +1564,21 @@ function render() {
   applyLogosToDom();
 }
 
+function refreshDraftOrderLive() {
+  if (!draftOrder || activeTab !== 'orders') return;
+  draftOrder.items.forEach((it, idx) => {
+    const lineTot = Number(it.qty || 0) * Number(it.unitPrice || 0);
+    const badge = document.querySelector(`[data-ordlinetot="${idx}"]`);
+    if (badge) badge.textContent = money(lineTot);
+  });
+  const sumBox = $('ordDraftSummaryBox');
+  if (sumBox) sumBox.innerHTML = renderDraftOrderSummaryHtml(draftOrder);
+}
+
 function refreshQuoteLiveTotals() {
   if (!draftQuote || activeTab !== 'quotes') return;
   const tBox = $('qTotalsBox');
   if (tBox) tBox.innerHTML = renderQuoteTotalsHtml(draftQuote);
-}
-
-function recalcOrderFromQtyUnit() {
-  const qty = Number($('ordQtyInp')?.value || 0);
-  const unit = Number($('ordUnitInp')?.value || 0);
-  if ($('ordAmtInp') && qty > 0 && unit >= 0) {
-    $('ordAmtInp').value = Math.round(qty * unit * 100) / 100;
-  }
 }
 
 function renderClientSignScreen(qId, tok) {
@@ -1516,9 +1650,17 @@ document.addEventListener('input', e => {
   if (t.id === 'fOrdCustName') { orderFilters.custName = t.value; render(); return; }
   if (t.id === 'fOrdCustNum') { orderFilters.custNum = t.value; render(); return; }
 
-  if (t.id === 'ordQtyInp' || t.id === 'ordUnitInp') {
-    recalcOrderFromQtyUnit();
-    return;
+  if (draftOrder) {
+    if (t.id === 'ordNumInp') { draftOrder.orderNum = t.value; refreshDraftOrderLive(); return; }
+    if (t.id === 'ordDateInp') { draftOrder.date = t.value; return; }
+    if (t.id === 'ordNoteInp') { draftOrder.note = t.value; return; }
+    if (d.orditem !== undefined) {
+      const it = draftOrder.items[+d.orditem];
+      if (!it) return;
+      it[d.f] = (d.f === 'qty' || d.f === 'unitPrice') ? Number(t.value) : t.value;
+      refreshDraftOrderLive();
+      return;
+    }
   }
 
   if (draftQuote) {
@@ -1541,13 +1683,24 @@ document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
   if (t.id === 'fOrdMonth') { orderFilters.month = t.value; render(); return; }
 
-  if (t.id === 'ordProdSel' && t.value) {
-    const p = db.catalog.find(x => x.code === t.value);
-    if (p) {
-      if ($('ordDescInp')) $('ordDescInp').value = p.name;
-      if ($('ordUnitInp')) $('ordUnitInp').value = p.price;
-      recalcOrderFromQtyUnit();
+  if (draftOrder && t.id === 'ordCustSel') {
+    draftOrder.custId = t.value;
+    return;
+  }
+
+  if (draftOrder && d.ordprodidx !== undefined) {
+    const idx = +d.ordprodidx;
+    const it = draftOrder.items[idx];
+    if (!it) return;
+    it.code = t.value;
+    if (t.value) {
+      const p = db.catalog.find(x => x.code === t.value);
+      if (p) {
+        it.desc = p.name;
+        it.unitPrice = Number(p.price || 0);
+      }
     }
+    render();
     return;
   }
 
@@ -1559,7 +1712,11 @@ document.addEventListener('click', async e => {
   const jumpEl = e.target.closest('[data-jumporder]');
   if (jumpEl) {
     const ordId = jumpEl.dataset.jumporder;
+    const foundOrd = db.orders.find(x => x.id === ordId);
     const c = db.customers.find(x => x.id === jumpEl.dataset.jumpcust);
+    if (foundOrd) {
+      draftOrder = JSON.parse(JSON.stringify(foundOrd));
+    }
     orderFilters = {
       date: '',
       month: '',
@@ -1577,7 +1734,10 @@ document.addEventListener('click', async e => {
 
   if (d.nav) {
     clientSignModeId = '';
-    if (d.nav === 'orders') orderFilters.highlightId = '';
+    if (d.nav === 'orders') {
+      orderFilters.highlightId = '';
+      if (!draftOrder) draftOrder = makeEmptyDraftOrder(selectedCustId);
+    }
     activeTab = d.nav;
     render();
   }
@@ -1587,10 +1747,10 @@ document.addEventListener('click', async e => {
     selectedCustId = d.jumpneworder4cust;
     const c = db.customers.find(x => x.id === selectedCustId);
     orderFilters = { date: '', month: '', custName: '', custNum: '', highlightId: '' };
+    draftOrder = makeEmptyDraftOrder(selectedCustId);
     activeTab = 'orders';
     render();
-    if ($('ordCustSel')) $('ordCustSel').value = selectedCustId;
-    if (c) toast(`בוחר לקוח: ${c.name}`);
+    if (c) toast(`הזמנה חדשה עבור: ${c.name}`);
   }
   else if (d.newquote4cust) {
     selectedCustId = d.newquote4cust;
@@ -1663,38 +1823,75 @@ document.addEventListener('click', async e => {
     db.payments = db.payments.filter(p => p.id !== d.delpay);
     saveState(); toast('התשלום נמחק'); render();
   }
-  else if (d.act === 'addOrder') {
-    const cid = $('ordCustSel')?.value || selectedCustId || db.customers[0]?.id;
-    const prodCode = $('ordProdSel')?.value || '';
-    const desc = $('ordDescInp')?.value.trim();
-    const qty = Number($('ordQtyInp')?.value || 1);
-    const unitPrice = Number($('ordUnitInp')?.value || 0);
-    const amount = Number($('ordAmtInp')?.value || (qty * unitPrice));
-    const date = $('ordDateInp')?.value.trim() || todayStr();
+  else if (d.act === 'resetDraftOrder') {
+    draftOrder = makeEmptyDraftOrder(selectedCustId);
+    render();
+  }
+  else if (d.act === 'addOrdItem') {
+    if (!draftOrder) draftOrder = makeEmptyDraftOrder(selectedCustId);
+    draftOrder.items.push({ code: '', desc: '', qty: 1, unitPrice: 0 });
+    render();
+  }
+  else if (d.delorditem !== undefined && draftOrder) {
+    draftOrder.items.splice(+d.delorditem, 1);
+    if (!draftOrder.items.length) draftOrder.items.push({ code: '', desc: '', qty: 1, unitPrice: 0 });
+    render();
+  }
+  else if (d.act === 'saveOrder' && draftOrder) {
+    const cid = $('ordCustSel')?.value || draftOrder.custId || selectedCustId || db.customers[0]?.id;
+    const orderNum = ($('ordNumInp')?.value || draftOrder.orderNum || '').trim() || String(2001 + db.orders.length);
+    const date = ($('ordDateInp')?.value || draftOrder.date || todayStr()).trim();
+    const note = ($('ordNoteInp')?.value || draftOrder.note || '').trim();
+    const cleanItems = (draftOrder.items || [])
+      .map(it => ({
+        code: it.code || '',
+        desc: String(it.desc || '').trim(),
+        qty: Number(it.qty || 1),
+        unitPrice: Number(it.unitPrice || 0)
+      }))
+      .filter(it => it.desc || it.unitPrice > 0);
+
     if (!cid) { toast('בחר לקוח'); return; }
-    if (!desc || amount <= 0) { toast('מלא פירוט וסכום הזמנה'); return; }
-    const orderNum = String(2001 + db.orders.length);
-    const newOrd = {
-      id: uid('ord'),
+    if (!cleanItems.length) { toast('הוסף לפחות מוצר אחד להזמנה'); return; }
+
+    const totalAmount = calcOrderItemsTotal(cleanItems);
+    const ordId = draftOrder.id || uid('ord');
+    const savedObj = {
+      id: ordId,
       custId: cid,
       orderNum,
-      prodCode,
-      desc,
-      qty,
-      unitPrice: unitPrice || (qty > 0 ? amount / qty : amount),
-      amount,
       date,
-      monthKey: parseMonthKey(date)
+      monthKey: parseMonthKey(date),
+      note,
+      items: cleanItems,
+      amount: totalAmount
     };
-    db.orders.push(newOrd);
+
+    const existingIdx = db.orders.findIndex(r => r.id === ordId);
+    if (existingIdx > -1) {
+      db.orders[existingIdx] = savedObj;
+    } else {
+      db.orders.push(savedObj);
+    }
+
+    draftOrder = JSON.parse(JSON.stringify(savedObj));
     selectedCustId = cid;
-    orderFilters.highlightId = newOrd.id;
+    orderFilters.highlightId = ordId;
     saveState();
-    toast(`הזמנה #${orderNum} נרשמה`);
+    toast(`הזמנה #${orderNum} נשמרה עם ${cleanItems.length} פריטים`);
     render();
+  }
+  else if (d.editorder) {
+    const found = db.orders.find(r => r.id === d.editorder);
+    if (found) {
+      draftOrder = JSON.parse(JSON.stringify(found));
+      activeTab = 'orders';
+      render();
+    }
   }
   else if (d.delorder) {
     db.orders = db.orders.filter(r => r.id !== d.delorder);
+    if (draftOrder?.id === d.delorder) draftOrder = makeEmptyDraftOrder(selectedCustId);
     saveState(); toast('ההזמנה נמחקה'); render();
   }
   else if (d.act === 'clearOrderFilters') {
