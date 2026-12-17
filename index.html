@@ -133,7 +133,7 @@ h2{font-size:1.08rem;margin:0 0 12px;font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .row:last-child{margin-bottom:0}
 .grow{flex:1 1 170px}
-.num{width:130px}
+.num{width:125px}
 input,select,textarea{
   font:inherit;
   color:var(--ink);
@@ -407,7 +407,7 @@ const app = initializeApp(firebaseConfig);
 const firestoreDb = getFirestore(app);
 const cloudDocRef = doc(firestoreDb, "wak_erp_v6", "main");
 
-const STORAGE_KEY = 'wak_studio_erp_v10_cache';
+const STORAGE_KEY = 'wak_studio_erp_v11_cache';
 const LOGO_SRC = './logo.jpg';
 const genToken = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 const todayStr = () => new Date().toLocaleDateString('he-IL');
@@ -460,21 +460,29 @@ function normalizeData(parsed) {
         ...q,
         custId: q.custId || (customers[0]?.id || 'c1'),
         goToWork: q.goToWork !== undefined ? Boolean(q.goToWork) : true,
+        vat: q.vat !== undefined ? Boolean(q.vat) : false,
         locked: isLocked,
         signToken: isLocked ? '' : (q.signToken || genToken())
       };
     }),
     payments: Array.isArray(parsed.payments) ? parsed.payments : [],
-    orders: rawOrders.map((r, idx) => ({
-      id: r.id || ('ord_' + idx),
-      custId: r.custId || (customers[0]?.id || 'c1'),
-      orderNum: String(r.orderNum || (2001 + idx)),
-      prodCode: r.prodCode || '',
-      desc: r.desc || '',
-      amount: Number(r.amount || 0),
-      date: r.date || todayStr(),
-      monthKey: r.monthKey || parseMonthKey(r.date)
-    }))
+    orders: rawOrders.map((r, idx) => {
+      const qty = Number(r.qty || 1);
+      const unitPrice = Number(r.unitPrice ?? r.amount ?? 0);
+      const amount = Number(r.amount || (qty * unitPrice));
+      return {
+        id: r.id || ('ord_' + idx),
+        custId: r.custId || (customers[0]?.id || 'c1'),
+        orderNum: String(r.orderNum || (2001 + idx)),
+        prodCode: r.prodCode || '',
+        desc: r.desc || '',
+        qty,
+        unitPrice,
+        amount,
+        date: r.date || todayStr(),
+        monthKey: r.monthKey || parseMonthKey(r.date)
+      };
+    })
   };
 }
 
@@ -576,6 +584,7 @@ function getQuotePaid(quoteId) {
     .reduce((s, p) => s + Number(p.amount || 0), 0);
 }
 
+// הזמנות יורדות מהעסקה (עסקה אחרי הזמנות), ובנוסף חוב כולל (עסקה + הזמנות - שולם)
 function getCustomerSummary(custId) {
   const deals = db.quotes.filter(q => q.custId === custId);
   const dealsTotal = deals.reduce((s, q) => s + calcQuote(q).total, 0);
@@ -588,7 +597,8 @@ function getCustomerSummary(custId) {
   const custPayments = db.payments.filter(p => p.custId === custId);
   const paidAmount = custPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
 
-  const debtLeft = Math.max(0, dealAfterOrders - paidAmount);
+  const totalObligation = dealsTotal + ordersTotal;
+  const debtLeft = Math.max(0, totalObligation - paidAmount);
   const netFromPaid = paidAmount - ordersTotal;
 
   return {
@@ -626,7 +636,7 @@ function getWaUrlForOrder(ordId) {
   if (!r) return 'https://wa.me/';
   const c = db.customers.find(x => x.id === r.custId);
   const st = getCustomerSummary(r.custId);
-  const text = `שלום ${c ? c.name : 'לקוח'},\nהזמנה #${r.orderNum} מ-${db.biz.name}\nתאריך: ${r.date}\nפירוט: ${r.desc}\nסכום הזמנה: ${money(r.amount)}\nעסקה אחרי הזמנות: ${money(st.dealAfterOrders)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
+  const text = `שלום ${c ? c.name : 'לקוח'},\nהזמנה #${r.orderNum} מ-${db.biz.name}\nתאריך: ${r.date}\nפירוט: ${r.desc}\nכמות: ${r.qty || 1}\nסכום הזמנה: ${money(r.amount)}\nעסקה אחרי הזמנות: ${money(st.dealAfterOrders)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
   return getWaUrlForCustomer(r.custId, text);
 }
 
@@ -673,12 +683,14 @@ window.openOrderDoc = function(ordId) {
         </div>
 
         <table class="a4-tbl">
-          <thead><tr><th>מס׳ הזמנה</th><th>תאריך</th><th>פירוט</th><th>סכום</th></tr></thead>
+          <thead><tr><th>מס׳ הזמנה</th><th>תאריך</th><th>פירוט</th><th>כמות</th><th>מחיר יחידה</th><th>סה״כ</th></tr></thead>
           <tbody>
             <tr>
               <td>#${esc(r.orderNum)}</td>
               <td>${esc(r.date)}</td>
               <td>${esc(r.desc)}</td>
+              <td>${esc(r.qty || 1)}</td>
+              <td>${money(r.unitPrice || r.amount)}</td>
               <td><b>${money(r.amount)}</b></td>
             </tr>
           </tbody>
@@ -875,8 +887,8 @@ function render() {
   const titles = {
     dashboard: ['חדר בקרה', 'סיכום כרטסות לקוחות, הכנסות, הזמנות וחובות'],
     customers: ['כרטסות לקוחות', 'ניהול כרטסת לקוח, תשלומים, חובות והזמנות שמקושרות ללשונית הזמנות'],
-    orders: ['הזמנות', 'רשימת מוצרים, בחירת לקוח, סינון לפי תאריך/חודש/שם/מספר לקוח וקיזוז אוטומטי מהעסקה'],
-    quotes: ['הצעות ועסקאות', 'יצירת עסקה/הצעה, בחירה אם הולך לביצוע, הדפסה ו-WhatsApp'],
+    orders: ['הזמנות', 'רשימת מוצרים, כמות וחישוב לפי כמויות, סינון וקיזוז אוטומטי מהעסקה'],
+    quotes: ['הצעות ועסקאות', 'תיאור עבודה ומחיר, הורדת מע״מ בלחיצה, בחירה אם הולך לביצוע והדפסה'],
     settings: ['מחירון ופרטי עסק', 'פרטי העסק ורשימת מוצרים / מחירון קבוע']
   };
   $('pageTitle').textContent = titles[activeTab][0];
@@ -888,7 +900,7 @@ function render() {
     html = `
       <div class="kpi-grid">
         <div class="kpi"><small>סה״כ שולם (הכנסות)</small><b class="paid-green">${money(allPaid)}</b></div>
-        <div class="kpi"><small>סה״כ הזמנות (יורד מעסקאות)</small><b>${money(allOrders)}</b></div>
+        <div class="kpi"><small>סה״כ הזמנות (הוצאות / יורד מעסקאות)</small><b>${money(allOrders)}</b></div>
         <div class="kpi"><small>סה״כ חוב שנשאר</small><b class="${allDebts > 0 ? 'debt-red' : 'paid-green'}">${money(allDebts)}</b></div>
         <div class="kpi"><small>יתרה מהתשלומים (אחרי הזמנות)</small><b class="${allNetFromPaid >= 0 ? 'paid-green' : 'debt-red'}">${money(allNetFromPaid)}</b></div>
       </div>
@@ -963,8 +975,8 @@ function render() {
                 <div class="s-cell"><small>הזמנות (יורד מהעסקה)</small><b>${money(st.ordersTotal)}</b></div>
                 <div class="s-cell"><small>עסקה אחרי הזמנות</small><b>${money(st.dealAfterOrders)}</b></div>
                 <div class="s-cell"><small>שולם לי</small><b class="paid-green">${money(st.paidAmount)}</b></div>
-                <div class="s-cell"><small>חוב שנשאר</small><b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b></div>
-                <div class="s-cell"><small>יתרה מהתשלום ששילם</small><b class="${st.netFromPaid >= 0 ? 'paid-green' : 'debt-red'}">${money(st.netFromPaid)}</b></div>
+                <div class="s-cell"><small>חוב שנשאר (כולל הוצאות)</small><b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b></div>
+                <div class="s-cell"><small>חוב הוצאות הזמנות</small><b class="${st.ordersTotal > 0 ? 'debt-red' : ''}">${money(st.ordersTotal)}</b></div>
               </div>
 
               <div class="sub-panel">
@@ -1005,7 +1017,7 @@ function render() {
                   const tot = calcQuote(q).total;
                   const dealAfterOrd = Math.max(0, tot - st.ordersTotal);
                   const dealPaid = st.deals.length === 1 ? st.paidAmount : getQuotePaid(q.id);
-                  const dealDebt = Math.max(0, dealAfterOrd - dealPaid);
+                  const dealDebt = Math.max(0, (tot + st.ordersTotal) - dealPaid);
                   const signUrl = (!q.locked && !q.sig && q.signToken)
                     ? `${location.origin}${location.pathname}?sign=${encodeURIComponent(q.id)}&t=${encodeURIComponent(q.signToken)}`
                     : '';
@@ -1041,7 +1053,7 @@ function render() {
                     <div>
                       <span class="badge wait">הזמנה #${esc(r.orderNum)}</span>
                       <b>${esc(r.desc)}</b>
-                      <small>• תאריך: <b>${esc(r.date)}</b></small>
+                      <small>• כמות: <b>${esc(r.qty || 1)}</b> • תאריך: <b>${esc(r.date)}</b></small>
                     </div>
                     <div class="row" style="margin:0">
                       <b>${money(r.amount)}</b>
@@ -1061,7 +1073,7 @@ function render() {
 
     html = `
       <div class="card">
-        <h2>הזמנה חדשה (בחירת לקוח + רשימת מוצרים, יורד מהעסקה בכרטסת)</h2>
+        <h2>הזמנה חדשה (בחירת לקוח + מוצר + כמות, חישוב אוטומטי וקיזוז מהעסקה)</h2>
         <div class="row">
           <select id="ordCustSel" class="grow">
             ${db.customers.map(c => `<option value="${esc(c.id)}" ${c.id === selectedCustId ? 'selected' : ''}>${esc(c.name)} (מס׳ לקוח ${esc(c.custNum || '')})</option>`).join('')}
@@ -1074,7 +1086,9 @@ function render() {
         </div>
         <div class="row">
           <input id="ordDescInp" class="grow" placeholder="פירוט ההזמנה / מוצר">
-          <input id="ordAmtInp" class="num" type="number" min="0" step="any" placeholder="סכום הזמנה ₪">
+          <input id="ordQtyInp" class="num" type="number" min="0.1" step="any" value="1" placeholder="כמות">
+          <input id="ordUnitInp" class="num" type="number" min="0" step="any" placeholder="מחיר יחידה ₪">
+          <input id="ordAmtInp" class="num" type="number" min="0" step="any" placeholder="סה״כ הזמנה ₪">
           <button class="main" data-act="addOrder">+ הוסף הזמנה</button>
         </div>
       </div>
@@ -1102,7 +1116,7 @@ function render() {
                 <span class="badge wait">הזמנה #${esc(r.orderNum)}</span>
                 <b>${esc(r.custName)}</b> <small>(מס׳ לקוח: <b>${esc(r.custNum)}</b>)</small>
                 <small style="display:block;margin-top:2px">
-                  תאריך: <b>${esc(r.date)}</b> • פירוט: <b>${esc(r.desc)}</b> • סכום: <b>${money(r.amount)}</b>
+                  תאריך: <b>${esc(r.date)}</b> • פירוט: <b>${esc(r.desc)}</b> • כמות: <b>${esc(r.qty || 1)}</b> • סכום: <b>${money(r.amount)}</b>
                 </small>
               </div>
               <div class="row" style="margin:0">
@@ -1123,9 +1137,9 @@ function render() {
         custId: selectedCustId || db.customers[0]?.id || '',
         title: '',
         date: todayStr(),
-        vat: true,
+        vat: false,
         goToWork: true,
-        items: [{ code: 'K-BIRCH', name: 'ארון מטבח בירץ׳ מלא + פורניר אלון (מ״ר)', qty: 1, price: 2450 }],
+        items: [{ code: '', name: '', qty: 1, price: 0 }],
         sig: '',
         signedAt: '',
         signerName: '',
@@ -1142,7 +1156,10 @@ function render() {
       <div class="card">
         <div class="row" style="justify-content:space-between">
           <h2 style="margin:0">${draftQuote.id ? 'עריכת עסקה #' + esc(draftQuote.num) : 'עסקה / הצעה חדשה'}</h2>
-          <button data-act="resetDraft">+ חדש</button>
+          <div class="row" style="margin:0">
+            <button class="wood" data-act="toggleVat">${draftQuote.vat ? 'הורד מע״מ' : 'הוסף מע״מ'}</button>
+            <button data-act="resetDraft">+ חדש</button>
+          </div>
         </div>
         <div class="row">
           <select id="qCust" class="grow">
@@ -1156,14 +1173,10 @@ function render() {
         </div>
 
         <div style="margin:12px 0">
-          <b>סעיפי עבודה וחומרים:</b>
+          <b>תיאור העבודה והמחיר:</b>
           ${draftQuote.items.map((it, idx) => `
             <div class="row" style="margin-top:6px">
-              <select class="grow" data-qitem="${idx}" data-f="preset">
-                <option value="">בחר מהמחירון...</option>
-                ${db.catalog.map(p => `<option value="${esc(p.code)}" ${p.code === it.code ? 'selected' : ''}>${esc(p.name)} (${money(p.price)})</option>`).join('')}
-              </select>
-              <input class="grow" placeholder="תיאור" data-qitem="${idx}" data-f="name" value="${esc(it.name)}">
+              <input class="grow" placeholder="תאר מה העבודה" data-qitem="${idx}" data-f="name" value="${esc(it.name)}">
               <input class="num" type="number" min="0" step="any" placeholder="כמות" data-qitem="${idx}" data-f="qty" value="${esc(it.qty)}">
               <input class="num" type="number" min="0" step="any" placeholder="מחיר" data-qitem="${idx}" data-f="price" value="${esc(it.price)}">
               <button class="danger" data-delqitem="${idx}">✕</button>
@@ -1174,7 +1187,7 @@ function render() {
 
         <div class="row" style="justify-content:space-between;background:var(--surface-alt);padding:10px 12px;border-radius:9px;border:1px solid var(--line);margin-top:10px">
           <div id="qTotalsBox">
-            <small>לפני מע״מ: ${money(calc.sub)} | מע״מ: ${money(calc.vat)}</small>
+            <small>${draftQuote.vat ? `לפני מע״מ: ${money(calc.sub)} | מע״מ (${calc.rate}%): ${money(calc.vat)}` : 'ללא מע״מ'}</small>
             <div style="font-size:1.3rem;font-weight:700">סה״כ: ${money(calc.total)}</div>
           </div>
           <div class="row" style="margin:0">
@@ -1232,7 +1245,15 @@ function refreshQuoteLiveTotals() {
   const calc = calcQuote(draftQuote);
   const tBox = $('qTotalsBox');
   if (tBox) {
-    tBox.innerHTML = `<small>לפני מע״מ: ${money(calc.sub)} | מע״מ: ${money(calc.vat)}</small><div style="font-size:1.3rem;font-weight:700">סה״כ: ${money(calc.total)}</div>`;
+    tBox.innerHTML = `<small>${draftQuote.vat ? `לפני מע״מ: ${money(calc.sub)} | מע״מ (${calc.rate}%): ${money(calc.vat)}` : 'ללא מע״מ'}</small><div style="font-size:1.3rem;font-weight:700">סה״כ: ${money(calc.total)}</div>`;
+  }
+}
+
+function recalcOrderFromQtyUnit() {
+  const qty = Number($('ordQtyInp')?.value || 0);
+  const unit = Number($('ordUnitInp')?.value || 0);
+  if ($('ordAmtInp') && qty > 0 && unit >= 0) {
+    $('ordAmtInp').value = Math.round(qty * unit * 100) / 100;
   }
 }
 
@@ -1305,6 +1326,11 @@ document.addEventListener('input', e => {
   if (t.id === 'fOrdCustName') { orderFilters.custName = t.value; render(); return; }
   if (t.id === 'fOrdCustNum') { orderFilters.custNum = t.value; render(); return; }
 
+  if (t.id === 'ordQtyInp' || t.id === 'ordUnitInp') {
+    recalcOrderFromQtyUnit();
+    return;
+  }
+
   if (draftQuote) {
     if (t.id === 'qCust') draftQuote.custId = t.value;
     else if (t.id === 'qTitle') draftQuote.title = t.value;
@@ -1329,20 +1355,14 @@ document.addEventListener('change', e => {
     const p = db.catalog.find(x => x.code === t.value);
     if (p) {
       if ($('ordDescInp')) $('ordDescInp').value = p.name;
-      if ($('ordAmtInp')) $('ordAmtInp').value = p.price;
+      if ($('ordUnitInp')) $('ordUnitInp').value = p.price;
+      recalcOrderFromQtyUnit();
     }
     return;
   }
 
   if (!draftQuote) return;
   if (t.id === 'qGoToWork') draftQuote.goToWork = (t.value === 'yes');
-  else if (d.qitem !== undefined && d.f === 'preset') {
-    const p = db.catalog.find(x => x.code === t.value);
-    if (p) {
-      draftQuote.items[+d.qitem] = { code: p.code, name: p.name, qty: draftQuote.items[+d.qitem].qty || 1, price: p.price };
-      render();
-    }
-  }
 });
 
 document.addEventListener('click', e => {
@@ -1386,8 +1406,8 @@ document.addEventListener('click', e => {
     selectedCustId = d.newquote4cust;
     draftQuote = {
       id: '', num: String(1000 + db.quotes.length + 1), custId: d.newquote4cust, title: '',
-      date: todayStr(), vat: true, goToWork: true,
-      items: [{ code: 'K-BIRCH', name: 'ארון מטבח בירץ׳ מלא + פורניר אלון (מ״ר)', qty: 1, price: 2450 }],
+      date: todayStr(), vat: false, goToWork: true,
+      items: [{ code: '', name: '', qty: 1, price: 0 }],
       sig: '', signedAt: '', signerName: '', signToken: genToken(),
       locked: false
     };
@@ -1397,6 +1417,10 @@ document.addEventListener('click', e => {
   else if (d.togglework) {
     const q = db.quotes.find(x => x.id === d.togglework);
     if (q) { q.goToWork = !q.goToWork; saveState(); render(); }
+  }
+  else if (d.act === 'toggleVat' && draftQuote) {
+    draftQuote.vat = !draftQuote.vat;
+    render();
   }
   else if (d.act === 'resetDraft') { draftQuote = null; render(); }
   else if (d.act === 'addQItem') { draftQuote.items.push({ code: '', name: '', qty: 1, price: 0 }); render(); }
@@ -1452,7 +1476,9 @@ document.addEventListener('click', e => {
     const cid = $('ordCustSel')?.value || selectedCustId || db.customers[0]?.id;
     const prodCode = $('ordProdSel')?.value || '';
     const desc = $('ordDescInp')?.value.trim();
-    const amount = Number($('ordAmtInp')?.value || 0);
+    const qty = Number($('ordQtyInp')?.value || 1);
+    const unitPrice = Number($('ordUnitInp')?.value || 0);
+    const amount = Number($('ordAmtInp')?.value || (qty * unitPrice));
     const date = $('ordDateInp')?.value.trim() || todayStr();
     if (!cid) { toast('בחר לקוח'); return; }
     if (!desc || amount <= 0) { toast('מלא פירוט וסכום הזמנה'); return; }
@@ -1463,6 +1489,8 @@ document.addEventListener('click', e => {
       orderNum,
       prodCode,
       desc,
+      qty,
+      unitPrice: unitPrice || (qty > 0 ? amount / qty : amount),
       amount,
       date,
       monthKey: parseMonthKey(date)
