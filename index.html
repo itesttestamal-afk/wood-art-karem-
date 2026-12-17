@@ -407,7 +407,7 @@ const app = initializeApp(firebaseConfig);
 const firestoreDb = getFirestore(app);
 const cloudDocRef = doc(firestoreDb, "wak_erp_v6", "main");
 
-const STORAGE_KEY = 'wak_studio_erp_v11_cache';
+const STORAGE_KEY = 'wak_studio_erp_v12_cache';
 const LOGO_SRC = './logo.jpg';
 const genToken = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 const todayStr = () => new Date().toLocaleDateString('he-IL');
@@ -584,7 +584,10 @@ function getQuotePaid(quoteId) {
     .reduce((s, p) => s + Number(p.amount || 0), 0);
 }
 
-// הזמנות יורדות מהעסקה (עסקה אחרי הזמנות), ובנוסף חוב כולל (עסקה + הזמנות - שולם)
+// חישוב מדויק:
+// עסקה - שולם = חוב שנשאר
+// הזמנות = סכום ההזמנות שלך
+// רווח = שולם - הזמנות (או עסקה - הזמנות כשמשולם)
 function getCustomerSummary(custId) {
   const deals = db.quotes.filter(q => q.custId === custId);
   const dealsTotal = deals.reduce((s, q) => s + calcQuote(q).total, 0);
@@ -592,25 +595,23 @@ function getCustomerSummary(custId) {
   const custOrders = db.orders.filter(r => r.custId === custId);
   const ordersTotal = custOrders.reduce((s, r) => s + Number(r.amount || 0), 0);
 
-  const dealAfterOrders = Math.max(0, dealsTotal - ordersTotal);
-
   const custPayments = db.payments.filter(p => p.custId === custId);
   const paidAmount = custPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
 
-  const totalObligation = dealsTotal + ordersTotal;
-  const debtLeft = Math.max(0, totalObligation - paidAmount);
-  const netFromPaid = paidAmount - ordersTotal;
+  const debtLeft = Math.max(0, dealsTotal - paidAmount);
+  const profitFromPaid = paidAmount - ordersTotal;
+  const dealProfit = dealsTotal - ordersTotal;
 
   return {
     deals,
     dealsTotal,
     custOrders,
     ordersTotal,
-    dealAfterOrders,
     custPayments,
     paidAmount,
     debtLeft,
-    netFromPaid
+    profitFromPaid,
+    dealProfit
   };
 }
 
@@ -636,7 +637,7 @@ function getWaUrlForOrder(ordId) {
   if (!r) return 'https://wa.me/';
   const c = db.customers.find(x => x.id === r.custId);
   const st = getCustomerSummary(r.custId);
-  const text = `שלום ${c ? c.name : 'לקוח'},\nהזמנה #${r.orderNum} מ-${db.biz.name}\nתאריך: ${r.date}\nפירוט: ${r.desc}\nכמות: ${r.qty || 1}\nסכום הזמנה: ${money(r.amount)}\nעסקה אחרי הזמנות: ${money(st.dealAfterOrders)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
+  const text = `שלום ${c ? c.name : 'לקוח'},\nהזמנה #${r.orderNum} מ-${db.biz.name}\nתאריך: ${r.date}\nפירוט: ${r.desc}\nכמות: ${r.qty || 1}\nסכום הזמנה: ${money(r.amount)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
   return getWaUrlForCustomer(r.custId, text);
 }
 
@@ -644,7 +645,7 @@ function getWaUrlForQuote(q) {
   const c = db.customers.find(x => x.id === q.custId);
   const st = getCustomerSummary(q.custId);
   const t = calcQuote(q);
-  const text = `שלום ${c ? c.name : 'לקוח'},\n${db.biz.name} — מסמך #${q.num}\nפרויקט: ${q.title}\nסה״כ עסקה: ${money(t.total)}\nהזמנות: ${money(st.ordersTotal)}\nעסקה אחרי הזמנות: ${money(st.dealAfterOrders)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
+  const text = `שלום ${c ? c.name : 'לקוח'},\n${db.biz.name} — מסמך #${q.num}\nפרויקט: ${q.title}\nסה״כ עסקה: ${money(t.total)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
   return getWaUrlForCustomer(q.custId, text);
 }
 
@@ -699,10 +700,9 @@ window.openOrderDoc = function(ordId) {
         <div style="display:flex;justify-content:flex-end">
           <div style="min-width:270px;border:1px solid #ccc;border-radius:6px;padding:12px;background:rgba(255,255,255,.94)">
             <div>סה״כ עסקאות: <b>${money(st.dealsTotal)}</b></div>
-            <div>סה״כ הזמנות: <b>${money(st.ordersTotal)}</b></div>
-            <div>עסקה אחרי הזמנות: <b>${money(st.dealAfterOrders)}</b></div>
-            <div style="color:#1b7340;margin-top:4px">שולם: <b>${money(st.paidAmount)}</b></div>
+            <div>שולם: <b>${money(st.paidAmount)}</b></div>
             <div style="color:${st.debtLeft > 0 ? '#c62828' : '#1b7340'};margin-top:4px"><b>חוב שנשאר: ${money(st.debtLeft)}</b></div>
+            <div style="margin-top:4px">סה״כ הזמנות: <b>${money(st.ordersTotal)}</b></div>
           </div>
         </div>
       </div>
@@ -815,8 +815,6 @@ window.openPrintDoc = function(qId) {
         <div style="display:flex;justify-content:flex-end">
           <div style="min-width:270px;border:1px solid #ccc;border-radius:6px;padding:10px;background:rgba(255,255,255,.94)">
             <div>סה״כ עסקה: <b>${money(t.total)}</b></div>
-            <div>הזמנות: <b>${money(st.ordersTotal)}</b></div>
-            <div>עסקה אחרי הזמנות: <b>${money(st.dealAfterOrders)}</b></div>
             <div style="color:#1b7340;margin-top:4px">שולם בפועל: <b>${money(st.paidAmount)}</b></div>
             <div style="color:${st.debtLeft > 0 ? '#c62828' : '#1b7340'};margin-top:4px"><b>חוב שנשאר: ${money(st.debtLeft)}</b></div>
           </div>
@@ -879,15 +877,16 @@ function render() {
   shell.classList.remove('client-only');
 
   const summaries = db.customers.map(c => getCustomerSummary(c.id));
+  const allDeals = summaries.reduce((s, x) => s + x.dealsTotal, 0);
   const allPaid = summaries.reduce((s, x) => s + x.paidAmount, 0);
-  const allOrders = summaries.reduce((s, x) => s + x.ordersTotal, 0);
   const allDebts = summaries.reduce((s, x) => s + x.debtLeft, 0);
-  const allNetFromPaid = summaries.reduce((s, x) => s + x.netFromPaid, 0);
+  const allOrders = summaries.reduce((s, x) => s + x.ordersTotal, 0);
+  const allProfit = allPaid - allOrders;
 
   const titles = {
-    dashboard: ['חדר בקרה', 'סיכום כרטסות לקוחות, הכנסות, הזמנות וחובות'],
-    customers: ['כרטסות לקוחות', 'ניהול כרטסת לקוח, תשלומים, חובות והזמנות שמקושרות ללשונית הזמנות'],
-    orders: ['הזמנות', 'רשימת מוצרים, כמות וחישוב לפי כמויות, סינון וקיזוז אוטומטי מהעסקה'],
+    dashboard: ['חדר בקרה', 'עסקאות, תשלומים, חובות לקוחות, הזמנות ורווחים'],
+    customers: ['כרטסות לקוחות', 'ניהול כרטסת לקוח, תשלומים, חובות והזמנות'],
+    orders: ['הזמנות', 'רשימת מוצרים, כמות וחישוב לפי כמויות, סינון והזמנות'],
     quotes: ['הצעות ועסקאות', 'תיאור עבודה ומחיר, הורדת מע״מ בלחיצה, בחירה אם הולך לביצוע והדפסה'],
     settings: ['מחירון ופרטי עסק', 'פרטי העסק ורשימת מוצרים / מחירון קבוע']
   };
@@ -899,10 +898,11 @@ function render() {
   if (activeTab === 'dashboard') {
     html = `
       <div class="kpi-grid">
-        <div class="kpi"><small>סה״כ שולם (הכנסות)</small><b class="paid-green">${money(allPaid)}</b></div>
-        <div class="kpi"><small>סה״כ הזמנות (הוצאות / יורד מעסקאות)</small><b>${money(allOrders)}</b></div>
+        <div class="kpi"><small>סה״כ עסקאות</small><b>${money(allDeals)}</b></div>
+        <div class="kpi"><small>סה״כ שולם לי</small><b class="paid-green">${money(allPaid)}</b></div>
         <div class="kpi"><small>סה״כ חוב שנשאר</small><b class="${allDebts > 0 ? 'debt-red' : 'paid-green'}">${money(allDebts)}</b></div>
-        <div class="kpi"><small>יתרה מהתשלומים (אחרי הזמנות)</small><b class="${allNetFromPaid >= 0 ? 'paid-green' : 'debt-red'}">${money(allNetFromPaid)}</b></div>
+        <div class="kpi"><small>סה״כ הזמנות</small><b>${money(allOrders)}</b></div>
+        <div class="kpi"><small>סה״כ רווחים (שולם פחות הזמנות)</small><b class="${allProfit >= 0 ? 'paid-green' : 'debt-red'}">${money(allProfit)}</b></div>
       </div>
 
       <div class="card">
@@ -914,9 +914,11 @@ function render() {
               <div>
                 <b>${esc(c.name)}</b> <small>(מס׳ לקוח ${esc(c.custNum || '')})</small>
                 <small style="display:block">
-                  עסקה אחרי הזמנות: <b>${money(st.dealAfterOrders)}</b> |
+                  עסקה: <b>${money(st.dealsTotal)}</b> |
                   שולם: <b class="paid-green">${money(st.paidAmount)}</b> |
-                  חוב שנשאר: <b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b>
+                  חוב שנשאר: <b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b> |
+                  הזמנות: <b>${money(st.ordersTotal)}</b> |
+                  רווח: <b class="${st.profitFromPaid >= 0 ? 'paid-green' : 'debt-red'}">${money(st.profitFromPaid)}</b>
                 </small>
               </div>
               <button data-opencusttab="${esc(c.id)}">פתח כרטסת ←</button>
@@ -952,7 +954,7 @@ function render() {
         ${activeCust ? (() => {
           const st = getCustomerSummary(activeCust.id);
           const defaultDealId = st.deals[0]?.id || '';
-          const custWaText = `שלום ${activeCust.name},\nסיכום כרטסת מ-${db.biz.name}:\nסה״כ עסקאות: ${money(st.dealsTotal)}\nהזמנות: ${money(st.ordersTotal)}\nעסקה אחרי הזמנות: ${money(st.dealAfterOrders)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}`;
+          const custWaText = `שלום ${activeCust.name},\nסיכום כרטסת מ-${db.biz.name}:\nסה״כ עסקאות: ${money(st.dealsTotal)}\nשולם: ${money(st.paidAmount)}\nחוב שנשאר: ${money(st.debtLeft)}\nהזמנות: ${money(st.ordersTotal)}\nרווח: ${money(st.profitFromPaid)}`;
           const sortedOrders = [...st.custOrders].sort((a, b) => (b.id || '').localeCompare(a.id || ''));
 
           return `
@@ -972,11 +974,10 @@ function render() {
 
               <div class="summary-strip">
                 <div class="s-cell"><small>סה״כ עסקאות</small><b>${money(st.dealsTotal)}</b></div>
-                <div class="s-cell"><small>הזמנות (יורד מהעסקה)</small><b>${money(st.ordersTotal)}</b></div>
-                <div class="s-cell"><small>עסקה אחרי הזמנות</small><b>${money(st.dealAfterOrders)}</b></div>
                 <div class="s-cell"><small>שולם לי</small><b class="paid-green">${money(st.paidAmount)}</b></div>
-                <div class="s-cell"><small>חוב שנשאר (כולל הוצאות)</small><b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b></div>
-                <div class="s-cell"><small>חוב הוצאות הזמנות</small><b class="${st.ordersTotal > 0 ? 'debt-red' : ''}">${money(st.ordersTotal)}</b></div>
+                <div class="s-cell"><small>חוב שנשאר</small><b class="${st.debtLeft > 0 ? 'debt-red' : 'paid-green'}">${money(st.debtLeft)}</b></div>
+                <div class="s-cell"><small>הזמנות</small><b>${money(st.ordersTotal)}</b></div>
+                <div class="s-cell"><small>רווח (שולם פחות הזמנות)</small><b class="${st.profitFromPaid >= 0 ? 'paid-green' : 'debt-red'}">${money(st.profitFromPaid)}</b></div>
               </div>
 
               <div class="sub-panel">
@@ -1015,9 +1016,8 @@ function render() {
                 <b>עסקאות והצעות של ${esc(activeCust.name)}:</b>
                 ${st.deals.map(q => {
                   const tot = calcQuote(q).total;
-                  const dealAfterOrd = Math.max(0, tot - st.ordersTotal);
                   const dealPaid = st.deals.length === 1 ? st.paidAmount : getQuotePaid(q.id);
-                  const dealDebt = Math.max(0, (tot + st.ordersTotal) - dealPaid);
+                  const dealDebt = Math.max(0, tot - dealPaid);
                   const signUrl = (!q.locked && !q.sig && q.signToken)
                     ? `${location.origin}${location.pathname}?sign=${encodeURIComponent(q.id)}&t=${encodeURIComponent(q.signToken)}`
                     : '';
@@ -1028,7 +1028,6 @@ function render() {
                         <span class="badge ${q.goToWork ? 'ok' : 'wait'}">${q.goToWork ? 'הולך לביצוע עבודה' : 'לא הולך לביצוע'}</span>
                         <small style="display:block">
                           עסקה: <b>${money(tot)}</b> |
-                          אחרי הזמנות: <b>${money(dealAfterOrd)}</b> |
                           שולם: <b class="paid-green">${money(dealPaid)}</b> |
                           חוב: <b class="${dealDebt > 0 ? 'debt-red' : 'paid-green'}">${money(dealDebt)}</b>
                         </small>
@@ -1073,7 +1072,7 @@ function render() {
 
     html = `
       <div class="card">
-        <h2>הזמנה חדשה (בחירת לקוח + מוצר + כמות, חישוב אוטומטי וקיזוז מהעסקה)</h2>
+        <h2>הזמנה חדשה (בחירת לקוח + מוצר + כמות, חישוב אוטומטי לפי כמויות)</h2>
         <div class="row">
           <select id="ordCustSel" class="grow">
             ${db.customers.map(c => `<option value="${esc(c.id)}" ${c.id === selectedCustId ? 'selected' : ''}>${esc(c.name)} (מס׳ לקוח ${esc(c.custNum || '')})</option>`).join('')}
@@ -1499,7 +1498,7 @@ document.addEventListener('click', e => {
     selectedCustId = cid;
     orderFilters.highlightId = newOrd.id;
     saveState();
-    toast(`הזמנה #${orderNum} נרשמה וקוזזה מהעסקה בכרטסת`);
+    toast(`הזמנה #${orderNum} נרשמה`);
     render();
   }
   else if (d.delorder) {
