@@ -177,7 +177,7 @@ button.danger:hover{border-color:var(--bad);background:rgba(166,44,43,.06)}
   border:1px solid var(--line);
   border-radius:10px;
   padding:14px;
-  margin-bottom:12px;
+  margin-top:12px;
   background:var(--surface-alt);
 }
 .summary-strip{
@@ -364,10 +364,10 @@ canvas{
 <div id="a4-modal" style="display:none"></div>
 
 <script>
-const STORAGE_KEY = 'wak_studio_erp_v2';
+const STORAGE_KEY = 'wak_studio_erp_v3';
 
-// הלוגו הקבוע של WOOD ART KAREM מוטמע ישירות כך שלעולם לא ייעלם או יידרש לבחור אותו מחדש
-const FIXED_LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+// לוגו ברירת מחדל אם ./logo.jpg עדיין לא הועלה לתיקיית האתר
+const SVG_LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">' +
   '<defs><linearGradient id="wd" x1="0" y1="0" x2="1" y2="1">' +
   '<stop offset="0%" stop-color="#d8b288"/><stop offset="50%" stop-color="#a46b39"/><stop offset="100%" stop-color="#6b4220"/>' +
@@ -382,19 +382,13 @@ const FIXED_LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent(
   '</svg>'
 );
 
+let activeLogo = './logo.jpg';
 const genToken = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
 
 const defaultData = {
-  biz: {
-    name: 'Wood Art Karem',
-    phone: '050-0000000',
-    taxId: '',
-    vatRate: 18,
-    logo: FIXED_LOGO
-  },
+  biz: { name: 'Wood Art Karem', phone: '050-0000000', vatRate: 18 },
   customers: [
-    { id: 'c1', name: 'דניאל כהן', phone: '052-4411223', city: 'כרמיאל', notes: 'מטבח מודרני + אי' },
-    { id: 'c2', name: 'סאמר ח׳ורי', phone: '054-7788990', city: 'חיפה', notes: 'ארון קיר + שולחן אפוקסי' }
+    { id: 'c1', name: 'קארם', phone: '0547707373', city: 'כסרא' }
   ],
   catalog: [
     { code: 'K-BIRCH', name: 'ארון מטבח בירץ׳ מלא + פורניר אלון (מ״ר)', price: 2450 },
@@ -402,32 +396,8 @@ const defaultData = {
     { code: 'H-BLUM', name: 'מסילות / מגירת Blum טריקה שקטה', price: 340 },
     { code: 'T-EPOXY', name: 'שולחן עץ אלון ואפוקסי בהתאמה אישית', price: 6800 }
   ],
-  quotes: [
-    {
-      id: 'q101',
-      num: '1001',
-      custId: 'c1',
-      title: 'מטבח מודרני',
-      date: new Date().toLocaleDateString('he-IL'),
-      vat: true,
-      items: [
-        { code: 'K-BIRCH', name: 'ארון מטבח בירץ׳ מלא + פורניר אלון (מ״ר)', qty: 6, price: 2450 },
-        { code: 'H-BLUM', name: 'מסילות / מגירת Blum טריקה שקטה', qty: 4, price: 340 }
-      ],
-      notes: 'תשלום לפי התקדמות עבודה.',
-      sig: '',
-      signedAt: '',
-      signerName: '',
-      signToken: 'tok_q101_once',
-      locked: false,
-      paidStatus: 'partial',
-      paidAmount: 8000
-    }
-  ],
-  ledger: [
-    { id: 'pay_q101', quoteId: 'q101', custId: 'c1', type: 'in', cat: 'מקדמה / תשלום', desc: 'מקדמה — דניאל כהן', amount: 8000, date: new Date().toLocaleDateString('he-IL') },
-    { id: 'exp_c1_1', quoteId: '', custId: 'c1', type: 'out', cat: 'מסילות ופרזול', desc: 'קניית מסילות Blum לדניאל כהן', amount: 1360, date: new Date().toLocaleDateString('he-IL') }
-  ]
+  quotes: [],
+  ledger: []
 };
 
 let db = loadState();
@@ -443,17 +413,21 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      parsed.biz = Object.assign({}, defaultData.biz, parsed.biz || {}, { logo: FIXED_LOGO });
+      parsed.biz = Object.assign({}, defaultData.biz, parsed.biz || {});
+      parsed.customers = Array.isArray(parsed.customers) && parsed.customers.length ? parsed.customers : defaultData.customers;
       parsed.quotes = (parsed.quotes || []).map(q => {
         const isLocked = Boolean(q.locked || q.sig);
         return {
           ...q,
+          custId: q.custId || parsed.customers[0].id,
+          goToWork: q.goToWork !== undefined ? Boolean(q.goToWork) : true,
           locked: isLocked,
           signToken: isLocked ? '' : (q.signToken || genToken()),
           paidStatus: q.paidStatus || ((+q.paidAmount || 0) > 0 ? 'partial' : 'unpaid'),
           paidAmount: Number(q.paidAmount || 0)
         };
       });
+      parsed.ledger = Array.isArray(parsed.ledger) ? parsed.ledger : [];
       return parsed;
     }
   } catch (e) {}
@@ -461,7 +435,6 @@ function loadState() {
 }
 
 function saveState() {
-  db.biz.logo = FIXED_LOGO;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
 }
 
@@ -475,7 +448,7 @@ function toast(msg) {
   el.textContent = msg;
   el.style.display = 'block';
   clearTimeout(window._tTimer);
-  window._tTimer = setTimeout(() => { el.style.display = 'none'; }, 2600);
+  window._tTimer = setTimeout(() => { el.style.display = 'none'; }, 2500);
 }
 
 function calcQuote(q) {
@@ -492,10 +465,8 @@ function getCustomerSummary(custId) {
   const debtLeft = Math.max(0, dealsTotal - paidAmount);
   const expenses = db.ledger.filter(r => r.type === 'out' && r.custId === custId);
   const expensesTotal = expenses.reduce((s, r) => s + Number(r.amount || 0), 0);
-  // מה שנשאר אחרי שההוצאות יורדות ממה ששולם / מהמקדמה
   const netFromPaid = paidAmount - expensesTotal;
-  const totalNetProfit = dealsTotal - expensesTotal;
-  return { deals, dealsTotal, paidAmount, debtLeft, expenses, expensesTotal, netFromPaid, totalNetProfit };
+  return { deals, dealsTotal, paidAmount, debtLeft, expenses, expensesTotal, netFromPaid };
 }
 
 function syncQuotePayment(q) {
@@ -509,19 +480,18 @@ function syncQuotePayment(q) {
       custId: q.custId || '',
       type: 'in',
       cat: 'תשלום / מקדמה',
-      desc: `${q.title || ('הצעה #' + q.num)}${c ? ' — ' + c.name : ''}`,
+      desc: `${q.title || ('עסקה #' + q.num)}${c ? ' — ' + c.name : ''}`,
       amount: amt,
       date: new Date().toLocaleDateString('he-IL')
     });
   }
 }
 
-function getWaUrlForCustomer(custId, customText) {
+function getWaUrlForCustomer(custId, text) {
   const c = db.customers.find(x => x.id === custId);
   let phone = (c?.phone || '').replace(/\D/g, '');
   if (phone.startsWith('0')) phone = '972' + phone.slice(1);
-  const base = phone ? `https://wa.me/${phone}` : 'https://wa.me/';
-  return `${base}?text=${encodeURIComponent(customText)}`;
+  return (phone ? `https://wa.me/${phone}` : 'https://wa.me/') + `?text=${encodeURIComponent(text)}`;
 }
 
 function getWaUrlForQuote(q) {
@@ -547,15 +517,15 @@ window.openPrintDoc = function(qId) {
   $('a4-modal').style.display = 'block';
   $('a4-modal').innerHTML = `
     <div class="a4-bar">
-      <button class="main" onclick="window.print()">הדפסה / שמירת PDF</button>
+      <button class="main" onclick="window.print()">הדפסה / קבלה</button>
       <button onclick="document.getElementById('a4-modal').style.display='none'">סגור</button>
     </div>
     <div class="a4-page">
-      <img class="a4-wm" src="${FIXED_LOGO}" alt="">
+      <img class="a4-wm" src="${esc(activeLogo)}" alt="">
       <div class="a4-body">
         <div class="a4-top">
           <div style="display:flex;align-items:center;gap:12px">
-            <img class="a4-logo" src="${FIXED_LOGO}" alt="Logo">
+            <img class="a4-logo" src="${esc(activeLogo)}" alt="Logo">
             <div>
               <div style="font-size:22px;font-weight:700">${esc(db.biz.name)}</div>
               <div style="font-size:13px;color:#444">${esc(db.biz.phone || '')}</div>
@@ -568,7 +538,7 @@ window.openPrintDoc = function(qId) {
         </div>
 
         <div style="background:#f8f6f0;border:1px solid #ddd;border-radius:6px;padding:10px;margin-bottom:14px">
-          <b>לקוח:</b> ${esc(c?.name || '')} ${c?.phone ? '(' + esc(c.phone) + ')' : ''} • <b>פרויקט:</b> ${esc(q.title)}
+          <b>לקוח:</b> ${esc(c?.name || '')} ${c?.phone ? '(' + esc(c.phone) + ')' : ''} • <b>פרויקט:</b> ${esc(q.title)} • <b>ביצוע עבודה:</b> ${q.goToWork ? 'כן — לביצוע' : 'לא'}
         </div>
 
         <table class="a4-tbl">
@@ -583,11 +553,9 @@ window.openPrintDoc = function(qId) {
             ${q.vat ? `<div>לפני מע״מ: <b>${money(t.sub)}</b> | מע״מ (${t.rate}%): <b>${money(t.vat)}</b></div>` : ''}
             <div style="font-size:18px;margin-top:4px">סה״כ: <b>${money(t.total)}</b></div>
             <div style="color:#1b7340;margin-top:4px">שולם: <b>${money(paid)}</b></div>
-            <div style="color:#a62c2b;margin-top:2px">יתרה לתשלום / חוב: <b>${money(debt)}</b></div>
+            <div style="color:#a62c2b;margin-top:2px">יתרה / חוב: <b>${money(debt)}</b></div>
           </div>
         </div>
-
-        ${q.notes ? `<div style="margin-top:12px;font-size:13px"><b>הערות:</b> ${esc(q.notes)}</div>` : ''}
 
         <div style="margin-top:28px;border-top:1px solid #ccc;padding-top:12px;display:flex;justify-content:space-between;align-items:flex-end">
           <div style="font-size:13px">${esc(db.biz.name)}</div>
@@ -601,9 +569,14 @@ window.openPrintDoc = function(qId) {
   setTimeout(() => { window.print(); }, 120);
 };
 
-function syncBrand() {
+function bindLogoFallback() {
+  const side = $('sideLogo');
+  side.onerror = () => {
+    activeLogo = SVG_LOGO;
+    side.src = SVG_LOGO;
+  };
+  side.src = activeLogo;
   $('sideBizName').textContent = db.biz.name || 'Wood Art Karem';
-  $('sideLogo').src = FIXED_LOGO;
 }
 
 function renderNav() {
@@ -622,7 +595,7 @@ function renderNav() {
 }
 
 function render() {
-  syncBrand();
+  bindLogoFallback();
   renderNav();
 
   const shell = $('appShell');
@@ -640,9 +613,9 @@ function render() {
 
   const titles = {
     dashboard: ['חדר בקרה', 'טוטל הכנסות, הוצאות, חובות ורווח נקי של כל הלקוחות'],
-    customers: ['כרטסות לקוחות', 'לכל לקוח כרטסת מרוכזת: תשלומים, חוב, הוצאות ופעולות'],
-    quotes: ['הצעות ועסקאות', 'יצירת הצעה/קבלה, תשלום חלקי/מלא, חתימה, הדפסה ו-WhatsApp'],
-    settings: ['מחירון ופרטי עסק', 'עדכון פרטי עסק ומחירון קבוע']
+    customers: ['כרטסות לקוחות', 'כרטסת מסודרת לכל לקוח: עסקאות, ביצוע עבודה, תשלומים, חוב, הוצאות וקבלה'],
+    quotes: ['הצעות ועסקאות', 'יצירת עסקה/הצעה, בחירה אם הולך לביצוע, תשלום חלקי/מלא ו-WhatsApp'],
+    settings: ['מחירון ופרטי עסק', 'פרטי העסק ומחירון קבוע']
   };
   $('pageTitle').textContent = titles[activeTab][0];
   $('pageSub').textContent = titles[activeTab][1];
@@ -655,7 +628,7 @@ function render() {
         <div class="kpi"><small>סה״כ שולם (הכנסות)</small><b style="color:var(--ok)">${money(allPaid)}</b></div>
         <div class="kpi"><small>סה״כ הוצאות ורכש</small><b style="color:var(--bad)">${money(allExpenses)}</b></div>
         <div class="kpi"><small>סה״כ חובות פתוחים</small><b style="color:var(--warn)">${money(allDebts)}</b></div>
-        <div class="kpi"><small>רווח נקי (שולם − הוצאות)</small><b style="color:${netAfterExpenses >= 0 ? 'var(--ok)' : 'var(--bad)'}">${money(netAfterExpenses)}</b></div>
+        <div class="kpi"><small>נשאר אחרי הוצאות</small><b style="color:${netAfterExpenses >= 0 ? 'var(--ok)' : 'var(--bad)'}">${money(netAfterExpenses)}</b></div>
       </div>
 
       <div class="card">
@@ -699,7 +672,8 @@ function render() {
 
         ${activeCust ? (() => {
           const st = getCustomerSummary(activeCust.id);
-          const custWaText = `שלום ${activeCust.name},\nעדכון כרטסת מ-${db.biz.name}:\nסה״כ עסקאות: ${money(st.dealsTotal)}\nשולם: ${money(st.paidAmount)}\nיתרה לתשלום / חוב: ${money(st.debtLeft)}`;
+          const custWaText = `שלום ${activeCust.name},\nסיכום כרטסת מ-${db.biz.name}:\nסה״כ עסקאות: ${money(st.dealsTotal)}\nשולם: ${money(st.paidAmount)}\nיתרה / חוב: ${money(st.debtLeft)}`;
+          const firstQuoteId = st.deals[0]?.id || '';
           return `
             <div class="cust-box">
               <div class="row" style="justify-content:space-between">
@@ -708,9 +682,10 @@ function render() {
                   <small dir="ltr">${esc(activeCust.phone || '')}</small> ${activeCust.city ? '• <small>' + esc(activeCust.city) + '</small>' : ''}
                 </div>
                 <div class="row" style="margin:0">
-                  <button class="main" data-newquote4cust="${esc(activeCust.id)}">+ הצעה / עסקה ללקוח</button>
+                  <button class="main" data-newquote4cust="${esc(activeCust.id)}">+ עסקה / הצעה</button>
+                  ${firstQuoteId ? `<button onclick="openPrintDoc('${esc(firstQuoteId)}')">הדפסה / קבלה</button>` : ''}
                   <a class="btn wa" href="${getWaUrlForCustomer(activeCust.id, custWaText)}" target="_blank" rel="noopener">WhatsApp</a>
-                  <button class="danger" data-delcust="${esc(activeCust.id)}">מחק לקוח</button>
+                  <button class="danger" data-delcust="${esc(activeCust.id)}">מחק</button>
                 </div>
               </div>
 
@@ -723,7 +698,7 @@ function render() {
               </div>
 
               <div style="margin-top:12px">
-                <b>עסקאות / הצעות של ${esc(activeCust.name)}:</b>
+                <b>עסקאות והצעות של ${esc(activeCust.name)}:</b>
                 ${st.deals.map(q => {
                   const tot = calcQuote(q).total;
                   const paid = Number(q.paidAmount || 0);
@@ -735,12 +710,14 @@ function render() {
                     <div class="list-row">
                       <div>
                         <b>#${esc(q.num)} — ${esc(q.title)}</b>
+                        <span class="badge ${q.goToWork ? 'ok' : 'wait'}">${q.goToWork ? 'הולך לביצוע עבודה' : 'לא הולך לביצוע'}</span>
                         <small style="display:block">סה״כ: <b>${money(tot)}</b> | שולם: <b style="color:var(--ok)">${money(paid)}</b> | חוב: <b style="color:var(--bad)">${money(debt)}</b></small>
                         ${q.locked ? `<span class="badge ok">✔ חתום (${esc(q.signedAt)})</span>` : (signUrl ? `<small style="display:block;color:var(--mute)">קישור חתימה: <a href="${esc(signUrl)}" target="_blank" rel="noopener">${esc(signUrl)}</a></small>` : '')}
                       </div>
                       <div class="row" style="margin:0">
+                        <button data-togglework="${esc(q.id)}">${q.goToWork ? 'סמן: לא לביצוע' : 'סמן: לביצוע'}</button>
                         <button data-editquote="${esc(q.id)}">ערוך / תשלום</button>
-                        <button onclick="openPrintDoc('${esc(q.id)}')">הדפסה / PDF</button>
+                        <button onclick="openPrintDoc('${esc(q.id)}')">הדפסה / קבלה</button>
                         <a class="btn wa" href="${getWaUrlForQuote(q)}" target="_blank" rel="noopener">WhatsApp</a>
                         <button class="danger" data-delquote="${esc(q.id)}">מחק</button>
                       </div>
@@ -760,9 +737,9 @@ function render() {
 
                 <div class="row" style="margin-top:8px;margin-bottom:0">
                   <input id="ceCat" class="num" value="מסילות ופרזול" placeholder="סוג הוצאה">
-                  <input id="ceDesc" class="grow" placeholder="מה קנינו ללקוח? (למשל מסילות, פלטות)">
+                  <input id="ceDesc" class="grow" placeholder="מה קנינו ללקוח?">
                   <input id="ceAmt" class="num" type="number" min="0" step="any" placeholder="סכום ₪">
-                  <button class="wood" data-addcustexp="${esc(activeCust.id)}">+ רשום הוצאה ללקוח</button>
+                  <button class="wood" data-addcustexp="${esc(activeCust.id)}">+ רשום הוצאה</button>
                 </div>
               </div>
             </div>
@@ -779,8 +756,8 @@ function render() {
         title: '',
         date: new Date().toLocaleDateString('he-IL'),
         vat: true,
+        goToWork: true,
         items: [{ code: 'K-BIRCH', name: 'ארון מטבח בירץ׳ מלא + פורניר אלון (מ״ר)', qty: 1, price: 2450 }],
-        notes: '',
         sig: '',
         signedAt: '',
         signerName: '',
@@ -808,6 +785,10 @@ function render() {
             ${db.customers.map(c => `<option value="${esc(c.id)}" ${c.id === draftQuote.custId ? 'selected' : ''}>${esc(c.name)} (${esc(c.phone || '')})</option>`).join('')}
           </select>
           <input id="qTitle" class="grow" placeholder="שם הפרויקט / העסקה" value="${esc(draftQuote.title)}">
+          <select id="qGoToWork">
+            <option value="yes" ${draftQuote.goToWork ? 'selected' : ''}>הולך לביצוע עבודה: כן</option>
+            <option value="no" ${!draftQuote.goToWork ? 'selected' : ''}>הולך לביצוע עבודה: לא</option>
+          </select>
         </div>
 
         <div style="margin:12px 0">
@@ -819,8 +800,8 @@ function render() {
                 ${db.catalog.map(p => `<option value="${esc(p.code)}" ${p.code === it.code ? 'selected' : ''}>${esc(p.name)} (${money(p.price)})</option>`).join('')}
               </select>
               <input class="grow" placeholder="תיאור" data-qitem="${idx}" data-f="name" value="${esc(it.name)}">
-              <input id="qQty_${idx}" class="num" type="number" min="0" step="any" placeholder="כמות" data-qitem="${idx}" data-f="qty" value="${esc(it.qty)}">
-              <input id="qPrice_${idx}" class="num" type="number" min="0" step="any" placeholder="מחיר" data-qitem="${idx}" data-f="price" value="${esc(it.price)}">
+              <input class="num" type="number" min="0" step="any" placeholder="כמות" data-qitem="${idx}" data-f="qty" value="${esc(it.qty)}">
+              <input class="num" type="number" min="0" step="any" placeholder="מחיר" data-qitem="${idx}" data-f="price" value="${esc(it.price)}">
               <button class="danger" data-delqitem="${idx}">✕</button>
             </div>
           `).join('')}
@@ -828,7 +809,7 @@ function render() {
         </div>
 
         <div class="pay-box">
-          <b>תשלום וחוב (מעדכן אוטומטית את כרטסת הלקוח וחדר הבקרה):</b>
+          <b>תשלום וחוב (מעדכן את כרטסת הלקוח וחדר הבקרה):</b>
           <div class="row" style="margin-top:6px;margin-bottom:0">
             <select id="qPaidStatus">
               <option value="unpaid" ${draftQuote.paidStatus === 'unpaid' ? 'selected' : ''}>לא שולם</option>
@@ -847,14 +828,14 @@ function render() {
           </div>
           <div class="row" style="margin:0">
             <button class="main" data-act="saveQuote">שמור</button>
-            ${draftQuote.id ? `<button onclick="openPrintDoc('${esc(draftQuote.id)}')">הדפסה / PDF</button>` : ''}
+            ${draftQuote.id ? `<button onclick="openPrintDoc('${esc(draftQuote.id)}')">הדפסה / קבלה</button>` : ''}
             ${draftQuote.id ? `<a class="btn wa" href="${getWaUrlForQuote(draftQuote)}" target="_blank" rel="noopener">שלח ב-WhatsApp</a>` : ''}
           </div>
         </div>
 
         ${signUrl ? `
           <div class="link-chip">
-            <b>קישור חתימה חד-פעמי ללקוח:</b><br>
+            <b>קישור חתימה חד-פעמי:</b><br>
             <a href="${esc(signUrl)}" target="_blank" rel="noopener">${esc(signUrl)}</a>
           </div>
         ` : ''}
@@ -863,7 +844,7 @@ function render() {
   } else if (activeTab === 'settings') {
     html = `
       <div class="card">
-        <h2>פרטי העסק (הלוגו קבוע ולא ניתן לשינוי)</h2>
+        <h2>פרטי העסק</h2>
         <div class="row">
           <input id="bName" class="grow" value="${esc(db.biz.name)}" placeholder="שם העסק">
           <input id="bPhone" class="grow" value="${esc(db.biz.phone)}" placeholder="טלפון">
@@ -975,24 +956,25 @@ function renderClientSignScreen(qId, tok) {
 
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
-  if (!draftQuote) return;
-  if (t.id === 'qCust') draftQuote.custId = t.value;
-  else if (t.id === 'qTitle') draftQuote.title = t.value;
-  else if (t.id === 'qPaidAmt') {
-    draftQuote.paidAmount = Math.max(0, Number(t.value || 0));
-    const total = calcQuote(draftQuote).total;
-    draftQuote.paidStatus = draftQuote.paidAmount <= 0 ? 'unpaid' : (draftQuote.paidAmount >= total ? 'paid' : 'partial');
-    const stSel = $('qPaidStatus');
-    if (stSel) stSel.value = draftQuote.paidStatus;
-    refreshQuoteLiveTotals();
+  if (draftQuote) {
+    if (t.id === 'qCust') draftQuote.custId = t.value;
+    else if (t.id === 'qTitle') draftQuote.title = t.value;
+    else if (t.id === 'qPaidAmt') {
+      draftQuote.paidAmount = Math.max(0, Number(t.value || 0));
+      const total = calcQuote(draftQuote).total;
+      draftQuote.paidStatus = draftQuote.paidAmount <= 0 ? 'unpaid' : (draftQuote.paidAmount >= total ? 'paid' : 'partial');
+      const stSel = $('qPaidStatus');
+      if (stSel) stSel.value = draftQuote.paidStatus;
+      refreshQuoteLiveTotals();
+    }
+    else if (d.qitem !== undefined) {
+      const it = draftQuote.items[+d.qitem];
+      if (!it) return;
+      it[d.f] = t.value;
+      if (d.f === 'qty' || d.f === 'price') refreshQuoteLiveTotals();
+    }
   }
-  else if (d.qitem !== undefined) {
-    const it = draftQuote.items[+d.qitem];
-    if (!it) return;
-    it[d.f] = t.value;
-    if (d.f === 'qty' || d.f === 'price') refreshQuoteLiveTotals();
-  }
-  else if (d.catidx !== undefined) {
+  if (d.catidx !== undefined) {
     db.catalog[+d.catidx][d.f] = d.f === 'price' ? Number(t.value) : t.value;
     saveState();
   }
@@ -1000,7 +982,9 @@ document.addEventListener('input', e => {
 
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
-  if (t.id === 'qPaidStatus' && draftQuote) {
+  if (!draftQuote) return;
+  if (t.id === 'qGoToWork') draftQuote.goToWork = (t.value === 'yes');
+  else if (t.id === 'qPaidStatus') {
     draftQuote.paidStatus = t.value;
     const total = calcQuote(draftQuote).total;
     if (t.value === 'paid') draftQuote.paidAmount = total;
@@ -1009,7 +993,7 @@ document.addEventListener('change', e => {
     if (amtInp) amtInp.value = draftQuote.paidAmount;
     refreshQuoteLiveTotals();
   }
-  else if (d.qitem !== undefined && d.f === 'preset' && draftQuote) {
+  else if (d.qitem !== undefined && d.f === 'preset') {
     const p = db.catalog.find(x => x.code === t.value);
     if (p) {
       draftQuote.items[+d.qitem] = { code: p.code, name: p.name, qty: draftQuote.items[+d.qitem].qty || 1, price: p.price };
@@ -1029,19 +1013,24 @@ document.addEventListener('click', e => {
     selectedCustId = d.newquote4cust;
     draftQuote = {
       id: '', num: String(1000 + db.quotes.length + 1), custId: d.newquote4cust, title: '',
-      date: new Date().toLocaleDateString('he-IL'), vat: true,
+      date: new Date().toLocaleDateString('he-IL'), vat: true, goToWork: true,
       items: [{ code: 'K-BIRCH', name: 'ארון מטבח בירץ׳ מלא + פורניר אלון (מ״ר)', qty: 1, price: 2450 }],
-      notes: '', sig: '', signedAt: '', signerName: '', signToken: genToken(),
+      sig: '', signedAt: '', signerName: '', signToken: genToken(),
       locked: false, paidStatus: 'unpaid', paidAmount: 0
     };
     activeTab = 'quotes';
     render();
   }
+  else if (d.togglework) {
+    const q = db.quotes.find(x => x.id === d.togglework);
+    if (q) { q.goToWork = !q.goToWork; saveState(); render(); }
+  }
   else if (d.act === 'resetDraft') { draftQuote = null; render(); }
   else if (d.act === 'addQItem') { draftQuote.items.push({ code: '', name: '', qty: 1, price: 0 }); render(); }
   else if (d.delqitem !== undefined) { draftQuote.items.splice(+d.delqitem, 1); render(); }
   else if (d.act === 'saveQuote') {
-    if (!draftQuote.title.trim()) { toast('הזן שם לפרויקט'); return; }
+    if (!draftQuote.custId && db.customers[0]) draftQuote.custId = db.customers[0].id;
+    if (!draftQuote.title.trim()) draftQuote.title = 'עסקה #' + draftQuote.num;
     if (!draftQuote.id) {
       draftQuote.id = uid('q');
       db.quotes.push(JSON.parse(JSON.stringify(draftQuote)));
@@ -1050,7 +1039,7 @@ document.addEventListener('click', e => {
       if (idx > -1) db.quotes[idx] = JSON.parse(JSON.stringify(draftQuote));
     }
     syncQuotePayment(draftQuote);
-    selectedCustId = draftQuote.custId || selectedCustId;
+    selectedCustId = draftQuote.custId;
     saveState();
     toast('נשמר ועודכן בכרטסת הלקוח');
     render();
@@ -1077,7 +1066,7 @@ document.addEventListener('click', e => {
   else if (d.act === 'addCust') {
     const name = $('cName')?.value.trim();
     if (!name) { toast('הזן שם לקוח'); return; }
-    const newC = { id: uid('c'), name, phone: $('cPhone')?.value.trim() || '', city: $('cCity')?.value.trim() || '', notes: '' };
+    const newC = { id: uid('c'), name, phone: $('cPhone')?.value.trim() || '', city: $('cCity')?.value.trim() || '' };
     db.customers.push(newC);
     selectedCustId = newC.id;
     saveState(); toast('הלקוח נוסף'); render();
@@ -1105,9 +1094,7 @@ document.addEventListener('click', e => {
     db.biz = {
       name: $('bName')?.value.trim() || 'Wood Art Karem',
       phone: $('bPhone')?.value.trim() || '',
-      taxId: db.biz.taxId || '',
-      vatRate: Number($('bVat')?.value ?? 18),
-      logo: FIXED_LOGO
+      vatRate: Number($('bVat')?.value ?? 18)
     };
     saveState(); toast('פרטי העסק נשמרו'); render();
   }
